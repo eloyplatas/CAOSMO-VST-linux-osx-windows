@@ -14,12 +14,30 @@ El resultado es un instrumento que se comporta más como un objeto físico que c
 | Modulación | 8 LFOs enlazables, 4 envolventes dibujables (VENV), 4 atractores de 12 tipos, 4 generadores de disparos aleatorios, 10 distribuciones (una dibujable), matriz de 24 rutas, keytrack dibujable, 5 macros, MIDI learn y MPE. |
 | Master | EQ con analizador, saturador, compresor con sidechain, width y limitador true-peak. |
 | Efectos | 3 buses con 3 ranuras (12 efectos, 4 de ellos espectrales) y el rack **DELUGE FX** con los efectos del firmware abierto del Synthstrom Audible Deluge. |
-| Presets | 288 de fábrica en 20 categorías, con etiquetas, favoritos y búsqueda. |
+| Presets | 512 de fábrica en 29 categorías, con etiquetas, favoritos y búsqueda. |
 | Formatos | VST3 y aplicación standalone para Linux, Windows y macOS (universal). |
 
 ## Origen {#intro-origen}
 
 Caosmo es una reimplementación funcional del concepto descrito en la documentación pública de **Fragua**, de Pura Belia: un sintetizador de caos de tres capas por nota con doce motores. Todo el código, los nombres, la interfaz, los presets y este manual son propios; no contiene código ni recursos de Fragua. Es una obra independiente sin relación con Pura Belia.
+
+## Novedades de la versión 0.7 {#intro-novedades-07}
+
+El banco de fábrica pasa de 288 a 512 presets. Los 224 nuevos son sonidos orgánicos que nunca están quietos; muchos quedan a medio camino entre un instrumento acústico procesado y un sintetizador.
+
+- **Cada preset se mueve en dos escalas de tiempo.** Microvariaciones dentro de cada nota (deriva analógica, deriva aleatoria lenta en el motor, vibrato que entra poco a poco, azar por nota) y grandes variaciones a lo largo de decenas de segundos (VENV en bucle, LFOs y atractores muy lentos y una inclinación del EQ maestro que oscurece y abrillanta el sonido en torno a un minuto).
+- **Strings (34):** violín, viola, violonchelo y contrabajo solistas, cuarteto, cuerdas de cámara y sinfónicas, chelos y contrabajos, con sordino, sul ponticello, flautando, armónicos, trémolo, pizzicato, spiccato, col legno, clusters en divisi y de cuartos de tono, crescendos, portamento, consort barroco, erhu, cuerdas simpáticas y secciones procesadas.
+- **Hurdy-Gurdy (10):** zanfonas y vielles con bordones que se quedan en su nota toques la tecla que toques (afinaciones en Re, Sol, Do y La), el zumbido de la trompeta al ritmo de la mano (libre o sincronizado con el host) y versiones procesadas.
+- **Acoustic Hybrids (56):** flautas, cañas, metales, voces y coros, láminas, cuerdas pulsadas, teclados e instrumentos de todo el mundo.
+- **Organic Pads (28), Living Textures (30), Organic Keys (18), Organic Bass (16), Organic Leads (16), Organic Percussion (16).**
+- Velocidad, rueda de modulación y aftertouch actúan en todos, y las cinco macros llevan el nombre de lo que hacen.
+
+## Novedades de la versión 0.6 {#intro-novedades-06}
+
+- Drive de capa sin aliasing (sobremuestreo 4x y ADAA en el Wavefolder).
+- Engine HQ en todos los motores que lo necesitan: el mismo espectro a 44,1, 48 y 96 kHz.
+- Niveles de los 17 motores calibrados; los proyectos antiguos conservan sus niveles.
+- Alrededor de un 20 % menos de CPU con la misma salida de los motores.
 
 ## Novedades de la versión 0.5 {#intro-novedades}
 
@@ -51,7 +69,7 @@ Todo se añade sin romper nada: los presets y proyectos de la 0.4 suenan igual.
 
 # Instalación {#instalacion}
 
-Cada paquete contiene el plugin `Caosmo.vst3`, la versión standalone, la licencia y el manual. Los 288 presets van dentro del plugin: no hay que copiar nada más.
+Cada paquete contiene el plugin `Caosmo.vst3`, la versión standalone, la licencia y el manual. Los 512 presets van dentro del plugin: no hay que copiar nada más.
 
 | Sistema | Copia `Caosmo.vst3` en | Standalone |
 | --- | --- | --- |

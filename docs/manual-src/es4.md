@@ -26,7 +26,7 @@ Las flechas de la barra superior recorren la lista filtrada.
 
 Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MIDI Learn), las cuatro formas VENV, la curva de keytrack y los snapshots de EQ. No guarda las preferencias de interfaz. *Settings → OPEN PRESETS FOLDER* abre la carpeta de presets.
 
-## Las 20 categorías {#presets-categorias}
+## Las 29 categorías {#presets-categorias}
 
 | Categoría | Presets | Qué encontrarás |
 | --- | --- | --- |
@@ -50,6 +50,15 @@ Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MID
 | Stochastic | 12 | Gendy, Noise y disparos aleatorios: Xenakis, lluvia de Poisson, relojes humanos, secuencias a cara o cruz. |
 | Neurons & Maps | 12 | Los mapas de SuperCollider afinados y los modelos de Ecosystems: neuronas, relojes químicos, presas y depredadores. |
 | Bouncing Bodies | 8 | Membrane: pelotas que rebotan sobre tambores, barras y campanas. |
+| Strings | 34 | Cuerda frotada: solistas, cuarteto, orquesta, técnicas extendidas y secciones procesadas. |
+| Hurdy-Gurdy | 10 | Zanfonas y vielles: bordones fijos, trompeta al ritmo de la mano, versiones procesadas. |
+| Acoustic Hybrids | 56 | Vientos, cañas, metales, voces, láminas, cuerdas pulsadas, teclados e instrumentos del mundo. |
+| Organic Pads | 28 | Pads que respiran: dos motores con vida propia que se separan y se juntan. |
+| Living Textures | 30 | Paisajes vivos: lluvia, insectos, hielo, fuego, agua, máquinas que respiran. |
+| Organic Keys | 18 | Teclados de madera, piedra, cristal y metal; ninguna nota suena igual. |
+| Organic Bass | 16 | Bajos acústicos y de motor caótico afinados, con movimiento dentro de la nota. |
+| Organic Leads | 16 | Voces solistas expresivas: sierra musical, theremin, flautas, cañas, violines. |
+| Organic Percussion | 16 | Tambores de mano, maderas, campanas, sonajeros y lluvia. |
 
 El listado completo está en el apéndice.
 
@@ -181,7 +190,7 @@ El audio se convierte al punto fijo de 32 bits del Deluge, se procesa en bloques
 
 ## Presets {#hizo-presets}
 
-Los 288 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales y los 32 de la versión 0.5 los generan scripts que combina reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros).
+Los 512 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales, los 32 de la versión 0.5 y los 224 de la 0.7 los generan scripts que combinan reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros). En los de la 0.7 se comprueba además que los sonidos tonales queden afinados con la nota y que cambien a lo largo de 40 segundos.
 
 ## Pruebas {#hizo-pruebas}
 
@@ -244,6 +253,8 @@ Para automatizar el sonido sin tocar presets, usa las **macros**: tienen nombres
 | 0.3 | 128 presets experimentales y evolutivos. |
 | 0.4 | Rack DELUGE FX, licencia GPL v3, Windows y macOS, latencia constante, manual completo. |
 | 0.5 | Generadores de SuperCollider: motores Gendy, Maps, Ecosystems, Noise y Membrane; disparos aleatorios; distribuciones; ondas de LFO con memoria; filtros Friction y Spring; siete atractores; seis efectos espectrales y de ciclo; 32 presets. |
+| 0.6 | Drive sin aliasing, Engine HQ en todos los motores que lo necesitan, niveles de motor calibrados, unos 20 % menos de CPU. |
+| 0.7 | 224 presets nuevos (512 en total): cuerdas, zanfonas, híbridos acústicos y familias orgánicas, todos con microvariaciones y evolución lenta. |
 
 ## Licencia {#ap-licencia}
 

@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caosmo 0.5 — Manual</title><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caosmo 0.7 — Manual</title><style>
 :root{--bg:#111318;--panel:#1a1d24;--line:#2e3340;--text:#d8dce4;--dim:#8790a2;--acc:#3fd0c9;--acc2:#9b8cff}
 body{background:var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif;margin:0}
 main{max-width:900px;margin:0 auto;padding:32px 20px 80px}
@@ -13,7 +13,7 @@ th{color:var(--dim);font-weight:600}pre{overflow-x:auto;background:var(--panel);
 .title{font-size:34px;color:var(--acc);margin:0}.sub{color:var(--dim)}
 </style></head><body>
 <nav class="toc"><b>ES</b><a href="#es-intro">Introducción</a> <a href="#es-instalacion">Instalación</a> <a href="#es-caos">El caos para músicos</a> <a href="#es-arquitectura">Arquitectura y flujo de señal</a> <a href="#es-interfaz">La interfaz</a> <a href="#es-capas">Las capas</a> <a href="#es-motores">Los doce motores originales</a> <a href="#es-motores-sc">Los motores de SuperCollider</a> <a href="#es-azar">Azar: disparos, distribuciones y ondas nuevas</a> <a href="#es-nuevo-05">Filtros, atractores y efectos nuevos</a> <a href="#es-cadena">Filtro, envolvente, EQ y salida</a> <a href="#es-modulacion">Modulación</a> <a href="#es-master">Master</a> <a href="#es-fx">Buses de efectos</a> <a href="#es-deluge">DELUGE FX</a> <a href="#es-presets">Presets</a> <a href="#es-tutoriales">Tutoriales</a> <a href="#es-rendimiento">Rendimiento y CPU</a> <a href="#es-problemas">Solución de problemas</a> <a href="#es-comosehizo">Cómo se hizo</a> <a href="#es-glosario">Glosario</a> <a href="#es-apendices">Apéndices</a><br><b>EN</b><a href="#en-intro">Introduction</a> <a href="#en-instalacion">Installation</a> <a href="#en-caos">Chaos for musicians</a> <a href="#en-arquitectura">Architecture and signal flow</a> <a href="#en-interfaz">The interface</a> <a href="#en-capas">The lanes</a> <a href="#en-motores">The twelve original engines</a> <a href="#en-motores-sc">The SuperCollider engines</a> <a href="#en-azar">Chance: triggers, distributions and new waves</a> <a href="#en-nuevo-05">New filters, attractors and effects</a> <a href="#en-cadena">Filter, envelope, EQ and output</a> <a href="#en-modulacion">Modulation</a> <a href="#en-master">Master</a> <a href="#en-fx">Effect buses</a> <a href="#en-deluge">DELUGE FX</a> <a href="#en-presets">Presets</a> <a href="#en-tutoriales">Tutorials</a> <a href="#en-rendimiento">Performance and CPU</a> <a href="#en-problemas">Troubleshooting</a> <a href="#en-comosehizo">How it was made</a> <a href="#en-glosario">Glossary</a> <a href="#en-apendices">Appendices</a></nav><main>
-<p class="title">Caosmo 0.5</p><p class="sub">Manual de usuario · User Manual — Eloy Platas · GNU GPL v3 · <a href="#en-intro">English below</a></p>
+<p class="title">Caosmo 0.7</p><p class="sub">Manual de usuario · User Manual — Eloy Platas · GNU GPL v3 · <a href="#en-intro">English below</a></p>
 <h1 id="es-intro">Introducción</h1>
 <p>Caosmo es un sintetizador polifónico que no reproduce ondas fijas ni muestras: cada nota pone en marcha un <strong>sistema dinámico</strong> y lo que oyes es la trayectoria de ese sistema, resuelta muestra a muestra. Osciladores que se sincronizan entre sí, muelles no lineales empujados al límite, atractores extraños, mapas iterados, un circuito electrónico caótico, una reacción química en un anillo de células, una cuerda frotada, un bucle de retardo con memoria y un mapa que engrana frecuencias como dientes de un engranaje.</p>
 <p>El resultado es un instrumento que se comporta más como un objeto físico que como un oscilador: tiene zonas de calma y zonas de turbulencia, responde de forma distinta según cómo llegues a un ajuste, y nunca suena exactamente igual dos veces.</p>
@@ -52,7 +52,7 @@ th{color:var(--dim);font-weight:600}pre{overflow-x:auto;background:var(--panel);
 </tr>
 <tr>
 <td>Presets</td>
-<td>288 de fábrica en 20 categorías, con etiquetas, favoritos y búsqueda.</td>
+<td>512 de fábrica en 29 categorías, con etiquetas, favoritos y búsqueda.</td>
 </tr>
 <tr>
 <td>Formatos</td>
@@ -62,6 +62,23 @@ th{color:var(--dim);font-weight:600}pre{overflow-x:auto;background:var(--panel);
 </table>
 <h2 id="es-intro-origen">Origen</h2>
 <p>Caosmo es una reimplementación funcional del concepto descrito en la documentación pública de <strong>Fragua</strong>, de Pura Belia: un sintetizador de caos de tres capas por nota con doce motores. Todo el código, los nombres, la interfaz, los presets y este manual son propios; no contiene código ni recursos de Fragua. Es una obra independiente sin relación con Pura Belia.</p>
+<h2 id="es-intro-novedades-07">Novedades de la versión 0.7</h2>
+<p>El banco de fábrica pasa de 288 a 512 presets. Los 224 nuevos son sonidos orgánicos que nunca están quietos; muchos quedan a medio camino entre un instrumento acústico procesado y un sintetizador.</p>
+<ul>
+<li><strong>Cada preset se mueve en dos escalas de tiempo.</strong> Microvariaciones dentro de cada nota (deriva analógica, deriva aleatoria lenta en el motor, vibrato que entra poco a poco, azar por nota) y grandes variaciones a lo largo de decenas de segundos (VENV en bucle, LFOs y atractores muy lentos y una inclinación del EQ maestro que oscurece y abrillanta el sonido en torno a un minuto).</li>
+<li><strong>Strings (34):</strong> violín, viola, violonchelo y contrabajo solistas, cuarteto, cuerdas de cámara y sinfónicas, chelos y contrabajos, con sordino, sul ponticello, flautando, armónicos, trémolo, pizzicato, spiccato, col legno, clusters en divisi y de cuartos de tono, crescendos, portamento, consort barroco, erhu, cuerdas simpáticas y secciones procesadas.</li>
+<li><strong>Hurdy-Gurdy (10):</strong> zanfonas y vielles con bordones que se quedan en su nota toques la tecla que toques (afinaciones en Re, Sol, Do y La), el zumbido de la trompeta al ritmo de la mano (libre o sincronizado con el host) y versiones procesadas.</li>
+<li><strong>Acoustic Hybrids (56):</strong> flautas, cañas, metales, voces y coros, láminas, cuerdas pulsadas, teclados e instrumentos de todo el mundo.</li>
+<li><strong>Organic Pads (28), Living Textures (30), Organic Keys (18), Organic Bass (16), Organic Leads (16), Organic Percussion (16).</strong></li>
+<li>Velocidad, rueda de modulación y aftertouch actúan en todos, y las cinco macros llevan el nombre de lo que hacen.</li>
+</ul>
+<h2 id="es-intro-novedades-06">Novedades de la versión 0.6</h2>
+<ul>
+<li>Drive de capa sin aliasing (sobremuestreo 4x y ADAA en el Wavefolder).</li>
+<li>Engine HQ en todos los motores que lo necesitan: el mismo espectro a 44,1, 48 y 96 kHz.</li>
+<li>Niveles de los 17 motores calibrados; los proyectos antiguos conservan sus niveles.</li>
+<li>Alrededor de un 20 % menos de CPU con la misma salida de los motores.</li>
+</ul>
 <h2 id="es-intro-novedades">Novedades de la versión 0.5</h2>
 <p>Todo lo nuevo viene de estudiar la documentación de SuperCollider en busca de generadores de caos y azar:</p>
 <ul>
@@ -89,7 +106,7 @@ th{color:var(--dim);font-weight:600}pre{overflow-x:auto;background:var(--panel);
 <li>Una CPU moderna: cada capa resuelve ecuaciones diferenciales por muestra. Lee el capítulo de rendimiento antes de pedir 64 voces con tres capas.</li>
 </ul>
 <h1 id="es-instalacion">Instalación</h1>
-<p>Cada paquete contiene el plugin <code>Caosmo.vst3</code>, la versión standalone, la licencia y el manual. Los 288 presets van dentro del plugin: no hay que copiar nada más.</p>
+<p>Cada paquete contiene el plugin <code>Caosmo.vst3</code>, la versión standalone, la licencia y el manual. Los 512 presets van dentro del plugin: no hay que copiar nada más.</p>
 <table>
 <thead>
 <tr>
@@ -278,7 +295,7 @@ cmake --build build --config Release
 <tr>
 <td></td>
 <td>ENGINE HQ</td>
-<td>Sobremuestreo ×2 (por debajo de 64 kHz) en los motores que lo necesitan: Logistic/Henon, Lorenz Additive, Wave Grains, Bowed String, Mackey-Glass, Ecosystems y Membrane. Con HQ, cada motor suena igual a 44,1, 48 o 96 kHz.</td>
+<td>Sobremuestreo ×2 en los motores que lo usan (Lorenz Additive).</td>
 </tr>
 <tr>
 <td>Voices / Glide / Tuning</td>
@@ -3393,7 +3410,7 @@ cmake --build build --config Release
 <h2 id="es-presets-guardar">Guardar</h2>
 <p><strong>SAVE AS</strong> pide nombre, categoría, autor, descripción y etiquetas, más etiquetas propias separadas por punto y coma. <strong>SAVE</strong> sobrescribe el preset de usuario actual. Caosmo <strong>sugiere etiquetas de carácter</strong> según los motores de las capas activas (por ejemplo Glassy y Airy para Kuramoto, Metallic y Bright para Circle Map). Añade Type y Motion y revísalas antes de guardar. Los presets de usuario se guardan como <code>.caosmo</code> en <code>Documentos/Caosmo Presets/User</code>. Clic derecho sobre un preset de usuario para editar su información, renombrarlo o borrarlo.</p>
 <p>Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MIDI Learn), las cuatro formas VENV, la curva de keytrack y los snapshots de EQ. No guarda las preferencias de interfaz. <em>Settings → OPEN PRESETS FOLDER</em> abre la carpeta de presets.</p>
-<h2 id="es-presets-categorias">Las 20 categorías</h2>
+<h2 id="es-presets-categorias">Las 29 categorías</h2>
 <table>
 <thead>
 <tr>
@@ -3503,6 +3520,51 @@ cmake --build build --config Release
 <td>8</td>
 <td>Membrane: pelotas que rebotan sobre tambores, barras y campanas.</td>
 </tr>
+<tr>
+<td>Strings</td>
+<td>34</td>
+<td>Cuerda frotada: solistas, cuarteto, orquesta, técnicas extendidas y secciones procesadas.</td>
+</tr>
+<tr>
+<td>Hurdy-Gurdy</td>
+<td>10</td>
+<td>Zanfonas y vielles: bordones fijos, trompeta al ritmo de la mano, versiones procesadas.</td>
+</tr>
+<tr>
+<td>Acoustic Hybrids</td>
+<td>56</td>
+<td>Vientos, cañas, metales, voces, láminas, cuerdas pulsadas, teclados e instrumentos del mundo.</td>
+</tr>
+<tr>
+<td>Organic Pads</td>
+<td>28</td>
+<td>Pads que respiran: dos motores con vida propia que se separan y se juntan.</td>
+</tr>
+<tr>
+<td>Living Textures</td>
+<td>30</td>
+<td>Paisajes vivos: lluvia, insectos, hielo, fuego, agua, máquinas que respiran.</td>
+</tr>
+<tr>
+<td>Organic Keys</td>
+<td>18</td>
+<td>Teclados de madera, piedra, cristal y metal; ninguna nota suena igual.</td>
+</tr>
+<tr>
+<td>Organic Bass</td>
+<td>16</td>
+<td>Bajos acústicos y de motor caótico afinados, con movimiento dentro de la nota.</td>
+</tr>
+<tr>
+<td>Organic Leads</td>
+<td>16</td>
+<td>Voces solistas expresivas: sierra musical, theremin, flautas, cañas, violines.</td>
+</tr>
+<tr>
+<td>Organic Percussion</td>
+<td>16</td>
+<td>Tambores de mano, maderas, campanas, sonajeros y lluvia.</td>
+</tr>
 </tbody>
 </table>
 <p>El listado completo está en el apéndice.</p>
@@ -3582,7 +3644,7 @@ cmake --build build --config Release
 <li><strong>Sub 1</strong> duplica el coste del motor de esa capa; <strong>Sub 2</strong> es gratis.</li>
 <li>Los moduladores <strong>Poly</strong> cuestan una instancia por voz.</li>
 <li>Baja <strong>Voices</strong> a lo que necesitas: 8 suele bastar para pads, 1–4 para bajos y leads.</li>
-<li>Apaga <strong>Engine HQ</strong> si vas justo de CPU: duplica el coste de los siete motores sobremuestreados (el resto no cambia).</li>
+<li>Apaga <strong>Engine HQ</strong> si no usas Lorenz Additive o si vas justo de CPU.</li>
 <li>Apaga con <strong>PWR</strong> las capas que no usas (Mute no ahorra CPU).</li>
 <li>Los visualizadores solo consumen CPU con la ventana abierta; ciérrala o páusalos en Settings.</li>
 <li>En el DAW, usa <em>render/freeze</em> de pista para mezclas grandes.</li>
@@ -3659,7 +3721,7 @@ cmake --build build --config Release
 <p>Los efectos del rack DELUGE FX se copiaron del repositorio del firmware comunitario del Deluge. 31 archivos son idénticos byte a byte al original. Para compilarlos fuera del hardware se escribieron pequeños sustitutos de las cabeceras del firmware (memoria, parámetros, tablas) y una versión portátil de la librería vectorial Argon. Solo un archivo del firmware se modificó: el procesador de respuesta al impulso del delay analógico, para usar en ordenadores su ruta escalar, que el propio firmware documenta como equivalente.</p>
 <p>El audio se convierte al punto fijo de 32 bits del Deluge, se procesa en bloques de 64 muestras con las mismas conversiones de parámetros que los menús del aparato, y vuelve a coma flotante. Como el Deluge trabaja a 44,1 kHz, las velocidades de los efectos se reescalan a la frecuencia del host para que los tiempos coincidan en milisegundos. Una ganancia fija de −12,96 dB compensa la etapa de salida del Deluge, de modo que el rack en neutro no cambia el nivel.</p>
 <h2 id="es-hizo-presets">Presets</h2>
-<p>Los 288 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales y los 32 de la versión 0.5 los generan scripts que combina reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros).</p>
+<p>Los 512 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales, los 32 de la versión 0.5 y los 224 de la 0.7 los generan scripts que combinan reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros). En los de la 0.7 se comprueba además que los sonidos tonales queden afinados con la nota y que cambien a lo largo de 40 segundos.</p>
 <h2 id="es-hizo-pruebas">Pruebas</h2>
 <ul>
 <li>Un banco de pruebas propio con modos para estabilidad de los motores, barridos de parámetros, uso de CPU, carga de todos los presets, interfaz y ganancia del rack Deluge.</li>
@@ -3828,6 +3890,42 @@ cmake --build build --config Release
 <td><strong>Bouncing Bodies</strong></td>
 <td>Ping Pong Drum, Marble Bar, Bell Drop, Tabla Physics, Square Skins, Low Gravity, Spring Plate, Squiz Bounce</td>
 </tr>
+<tr>
+<td><strong>Strings</strong></td>
+<td>Solo Violin Aria, Viola Lament, Cello Cantabile, Double Bass Arco, Sul Ponticello Ghost, Flautando Cello, Fiddle in the Rafters, Con Sordino Elegy, String Quartet Chorale, Chamber Strings Evening, Symphonic Strings, Celli and Basses, Muted Strings Nocturne, Divisi Cluster, Harmonics Sky, Strings Through Glass, Frozen Orchestra, Tremolo Storm, Pizzicato Garden, Spiccato Engine, Col Legno Rain, Threnody Cluster, Micropolyphony, Crescendo Swells, Portamento Ensemble, Bowed String Machine, Open Fifths Drone, Reversed Strings, Erhu Mist, Sympathetic Strings, Worn Tape Strings, Violin in Pieces, Basses Under Ice, Baroque Consort</td>
+</tr>
+<tr>
+<td><strong>Hurdy-Gurdy</strong></td>
+<td>Zanfona de Santiago, Vielle à Roue en Sol, Gurdy Dance, Drehleier Nacht, Gurdy in the Grain, Shifted Bourdon, Wheel and Echo, Rusted Crank, Bourdon Cathedral, Gurdy Chords</td>
+</tr>
+<tr>
+<td><strong>Acoustic Hybrids</strong></td>
+<td>Shakuhachi Dusk, Ney of Sand, Pan Pipes Cloud, Ocarina of Clay, Breath Organ, Whistle Wind, Chalumeau Clarinet, Oboe of Bark, Bassoon Shadow, Accordion Musette, Harmonium Hymn, Sheng Mouth Organ, Horn in the Valley, Muted Trumpet Smoke, Brass Choir Dawn, Tuba Breath, Vowel Choir, Monks Below, Breathing Voice, Overtone Singer, Whispers in the Nave, Rosewood Marimba, Vibraphone Motor, Glockenspiel Frost, Gamelan Bronze, Steel Pan Harbour, Kalimba Thumb, Bowed Vibes, Singing Bowl, Nylon Courtyard, Concert Harp Mist, Koto Garden, Oud Smoke, Sitar Jawari, Harpsichord Hall, Felt Piano Memory, Tine Piano Dream, Celesta Box, Prepared Piano Bolts, Toy Piano Attic, Clavichord Whisper, Glass Harmonica, Bowed Cymbal Rite, Waterphone Spirits, Sarangi Night, Didgeridoo Earth, Jew Harp Spirit, Cello Through Wood, Hang Drum Light, Tabla Talk, Mbira Waters, Bowed Psaltery, Cajón Ghost Notes, Music Box Hall, Contrabassoon Mud, Recorder Consort</td>
+</tr>
+<tr>
+<td><strong>Organic Pads</strong></td>
+<td>Moss Cathedral, Breathing Hills, Slow Tidepool, Lichen Light, Fern Unfurling, Amber Hours, Under the Canopy, Warm Peat, River Mist Choir, Pollen Drift, Woodsmoke Evening, Root Memory, Spore Halo, Tide of Linen, Honey Wax, Winter Orchard, Clay and Rain, Heather Wind, Distant Bells Field, Feathered Dusk, Cedar Sleep, Blooming Dark, Kelp Forest, Sun Through Leaves, Petals on Water, Mycelium Hymn, Glacier Breath, Quiet Bloom</td>
+</tr>
+<tr>
+<td><strong>Living Textures</strong></td>
+<td>Rain on Tin, Cicada Noon, Frog Pond, Creaking Ship, Glacier Groans, Beehive, Embers Settling, Whale Song Deep, Wind in the Pines, Insect Orchestra, Dripping Cave, Breathing Machine, Swamp Gas, Night Highway, Rookery, Tidal Organ, Forge at Dusk, Rustling Paper, Clock Shop, Subterranean River, Morning Aviary, Static Bloom, Glass Wind Chimes, Termite Mound, Breathing Walls, Heartbeat Forest, Tin Can Telephone, Volcanic Vent, Singing Wires, Murmuration</td>
+</tr>
+<tr>
+<td><strong>Organic Keys</strong></td>
+<td>Driftwood Keys, Bamboo Hammers, Copper Rain Keys, Gear Dulcimer, Reed Organ Keys, Wooden Piano Dream, Bowed Glass Keys, Plucked Air, Neuron Piano, Rubber Band Harp, Clay Pot Keys, Lithophone, Rhodes in the Fog, Wire Harpsichord, Seed Pod Rattle Keys, Spectral Vibes, Kuramoto Bells, Water Glass Keys</td>
+</tr>
+<tr>
+<td><strong>Organic Bass</strong></td>
+<td>Gut String Bass, Bowed Bass Pulse, Duffing Sub, Didge Bass, Tabla Bass Bend, Moss Reed Bass, Clay Bass Drum, Neuron Bass, Gendy Bass Growl, Kalimba Bass, Mackey Cello Bass, Wooden Sub Pluck, Circle Bass Gears, Kuramoto Bass Swarm, Bowed Tuba Bass, Mud Bubble Bass</td>
+</tr>
+<tr>
+<td><strong>Organic Leads</strong></td>
+<td>Throat Singer Lead, Bowed Saw Lead, Theremin Garden, Reed Whistle Lead, Neuron Flute, Mackey Violin Lead, Duffing Ocarina, Circle Reed Lead, Erhu Ghost Lead, Sprott Horn, Kuramoto Voice, Nose Flute, Cello Lead Night, Gendy Bird Lead, Wire Fiddle, Bowed Membrane Lead</td>
+</tr>
+<tr>
+<td><strong>Organic Percussion</strong></td>
+<td>Frame Drum Heart, Djembe Slap, Wood Block Forest, Log Drum Valley, Udu Drop, Bouncing Pebbles, Timpani Roll Storm, Gong Bloom, Shaker Seeds, Rain Stick, Talking Drum, Bone Rattle, Temple Bell Strike, Snare of Twigs, Kick of Earth, Clap Circle</td>
+</tr>
 </tbody>
 </table>
 <h2 id="es-ap-ids">Nombres de parámetros en el DAW</h2>
@@ -3923,6 +4021,14 @@ cmake --build build --config Release
 <td>0.5</td>
 <td>Generadores de SuperCollider: motores Gendy, Maps, Ecosystems, Noise y Membrane; disparos aleatorios; distribuciones; ondas de LFO con memoria; filtros Friction y Spring; siete atractores; seis efectos espectrales y de ciclo; 32 presets.</td>
 </tr>
+<tr>
+<td>0.6</td>
+<td>Drive sin aliasing, Engine HQ en todos los motores que lo necesitan, niveles de motor calibrados, unos 20 % menos de CPU.</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>224 presets nuevos (512 en total): cuerdas, zanfonas, híbridos acústicos y familias orgánicas, todos con microvariaciones y evolución lenta.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="es-ap-licencia">Licencia</h2>
@@ -3975,7 +4081,7 @@ cmake --build build --config Release
 </tbody>
 </table>
 <hr style="margin:60px 0;border-color:#2e3340">
-<p class="title" id="english">Caosmo 0.5 — User Manual</p>
+<p class="title" id="english">Caosmo 0.7 — User Manual</p>
 <h1 id="en-intro">Introduction</h1>
 <p>Caosmo is a polyphonic synthesizer that plays no fixed waveforms and no samples. Each note starts a <strong>dynamical system</strong>, and what you hear is that system's trajectory, solved sample by sample. Oscillators that synchronise with each other, non-linear springs pushed to their limit, strange attractors, iterated maps, a chaotic electronic circuit, a chemical reaction on a ring of cells, a bowed string, a delay loop with memory and a map that meshes frequencies like the teeth of a gear.</p>
 <p>The result is an instrument that behaves more like a physical object than an oscillator. It has calm regions and turbulent regions, it responds differently depending on how you arrive at a setting, and it never sounds exactly the same twice.</p>
@@ -4014,7 +4120,7 @@ cmake --build build --config Release
 </tr>
 <tr>
 <td>Presets</td>
-<td>288 factory presets in 20 categories, with tags, favourites and search.</td>
+<td>512 factory presets in 29 categories, with tags, favourites and search.</td>
 </tr>
 <tr>
 <td>Formats</td>
@@ -4024,6 +4130,23 @@ cmake --build build --config Release
 </table>
 <h2 id="en-intro-origen">Origin</h2>
 <p>Caosmo is a functional reimplementation of the concept described in the public documentation of <strong>Fragua</strong> by Pura Belia: a three-lane-per-note chaos synthesizer with twelve engines. All the code, names, interface, presets and this manual are original; it contains no code or assets from Fragua. It is an independent work with no connection to Pura Belia.</p>
+<h2 id="en-intro-novedades-07">What's new in version 0.7</h2>
+<p>The factory bank grows from 288 to 512 presets. The 224 new ones are organic sounds that are never quite still; many sit halfway between a processed acoustic instrument and a synthesizer.</p>
+<ul>
+<li><strong>Every preset moves on two time scales.</strong> Micro-variation inside each note (analogue drift, slow random wander on the engine, vibrato that fades in, per-note randomness) and large variation over tens of seconds (looping VENVs, very slow LFOs and attractors, and a master tilt EQ that drifts darker and brighter over about a minute).</li>
+<li><strong>Strings (34):</strong> solo violin, viola, cello and double bass, string quartet, chamber and symphonic strings, celli and basses, con sordino, sul ponticello, flautando, harmonics, tremolo, pizzicato, spiccato, col legno, divisi and quarter-tone clusters, swells, portamento, baroque consort, erhu, sympathetic strings and processed sections.</li>
+<li><strong>Hurdy-Gurdy (10):</strong> zanfonas and vielles with drones that stay on their own note whatever key you play (D, G, C and A tunings), the trompette buzz in time with the wheel hand (free or locked to the host) and processed versions.</li>
+<li><strong>Acoustic Hybrids (56):</strong> flutes, reeds, brass, voices and choirs, mallets, plucked strings, keyboards and instruments from around the world.</li>
+<li><strong>Organic Pads (28), Living Textures (30), Organic Keys (18), Organic Bass (16), Organic Leads (16), Organic Percussion (16).</strong></li>
+<li>Velocity, mod wheel and aftertouch act on all of them, and the five macros are named for what they do.</li>
+</ul>
+<h2 id="en-intro-novedades-06">What's new in version 0.6</h2>
+<ul>
+<li>Lane Drive without aliasing (4x oversampling and ADAA in the Wavefolder).</li>
+<li>Engine HQ for every engine that needs it: the same spectrum at 44.1, 48 and 96 kHz.</li>
+<li>The 17 engines' levels calibrated; older projects keep their levels.</li>
+<li>About 20 % less CPU with the same engine output.</li>
+</ul>
 <h2 id="en-intro-novedades">What's new in version 0.5</h2>
 <p>Everything new comes from studying the SuperCollider documentation for chaos and randomness generators:</p>
 <ul>
@@ -4051,7 +4174,7 @@ cmake --build build --config Release
 <li>A modern CPU: every lane solves differential equations per sample. Read the performance chapter before asking for 64 voices on three lanes.</li>
 </ul>
 <h1 id="en-instalacion">Installation</h1>
-<p>Each package contains the <code>Caosmo.vst3</code> plugin, the standalone version, the licence and the manual. The 288 presets are built into the plugin: there is nothing else to copy.</p>
+<p>Each package contains the <code>Caosmo.vst3</code> plugin, the standalone version, the licence and the manual. The 512 presets are built into the plugin: there is nothing else to copy.</p>
 <table>
 <thead>
 <tr>
@@ -4240,7 +4363,7 @@ cmake --build build --config Release
 <tr>
 <td></td>
 <td>ENGINE HQ</td>
-<td>×2 oversampling (below 64 kHz) in the engines that need it: Logistic/Henon, Lorenz Additive, Wave Grains, Bowed String, Mackey-Glass, Ecosystems and Membrane. With HQ every engine sounds the same at 44.1, 48 or 96 kHz.</td>
+<td>×2 oversampling in the engines that use it (Lorenz Additive).</td>
 </tr>
 <tr>
 <td>Voices / Glide / Tuning</td>
@@ -7355,7 +7478,7 @@ cmake --build build --config Release
 <h2 id="en-presets-guardar">Saving</h2>
 <p><strong>SAVE AS</strong> asks for a name, category, author, description and tags, plus your own tags separated by semicolons. <strong>SAVE</strong> overwrites the current user preset. Caosmo <strong>suggests character tags</strong> based on the engines of the active lanes (for example Glassy and Airy for Kuramoto, Metallic and Bright for Circle Map). Add Type and Motion and check them before saving. User presets are saved as <code>.caosmo</code> files in <code>Documents/Caosmo Presets/User</code>. Right-click a user preset to edit its information, rename it or delete it.</p>
 <p>A preset stores every parameter, the routes (including those created with MIDI Learn), the four VENV shapes, the keytrack curve and the EQ snapshots. It does not store interface preferences. <em>Settings → OPEN PRESETS FOLDER</em> opens the preset folder.</p>
-<h2 id="en-presets-categorias">The 20 categories</h2>
+<h2 id="en-presets-categorias">The 29 categories</h2>
 <table>
 <thead>
 <tr>
@@ -7465,6 +7588,51 @@ cmake --build build --config Release
 <td>8</td>
 <td>Membrane: balls bouncing on drums, bars and bells.</td>
 </tr>
+<tr>
+<td>Strings</td>
+<td>34</td>
+<td>Bowed strings: soloists, quartet, orchestra, extended techniques and processed sections.</td>
+</tr>
+<tr>
+<td>Hurdy-Gurdy</td>
+<td>10</td>
+<td>Zanfonas and vielles: fixed drones, the trompette in time with the hand, processed versions.</td>
+</tr>
+<tr>
+<td>Acoustic Hybrids</td>
+<td>56</td>
+<td>Winds, reeds, brass, voices, mallets, plucked strings, keyboards and world instruments.</td>
+</tr>
+<tr>
+<td>Organic Pads</td>
+<td>28</td>
+<td>Pads that breathe: two engines with lives of their own drifting apart and together.</td>
+</tr>
+<tr>
+<td>Living Textures</td>
+<td>30</td>
+<td>Living soundscapes: rain, insects, ice, fire, water, breathing machines.</td>
+</tr>
+<tr>
+<td>Organic Keys</td>
+<td>18</td>
+<td>Keyboards of wood, stone, glass and metal; no two notes alike.</td>
+</tr>
+<tr>
+<td>Organic Bass</td>
+<td>16</td>
+<td>Acoustic and tuned chaos-engine basses, with movement inside the note.</td>
+</tr>
+<tr>
+<td>Organic Leads</td>
+<td>16</td>
+<td>Expressive solo voices: musical saw, theremin, flutes, reeds, fiddles.</td>
+</tr>
+<tr>
+<td>Organic Percussion</td>
+<td>16</td>
+<td>Hand drums, woods, bells, rattles and rain.</td>
+</tr>
 </tbody>
 </table>
 <p>The full list is in the appendix.</p>
@@ -7544,7 +7712,7 @@ cmake --build build --config Release
 <li><strong>Sub 1</strong> doubles the cost of that lane's engine; <strong>Sub 2</strong> is free.</li>
 <li><strong>Poly</strong> modulators cost one instance per voice.</li>
 <li>Lower <strong>Voices</strong> to what you need: 8 is usually enough for pads, 1–4 for basses and leads.</li>
-<li>Switch <strong>Engine HQ</strong> off if you are short of CPU: it doubles the cost of the seven oversampled engines (the rest are unaffected).</li>
+<li>Switch <strong>Engine HQ</strong> off if you don't use Lorenz Additive or are short of CPU.</li>
 <li>Switch unused lanes off with <strong>PWR</strong> (Mute does not save CPU).</li>
 <li>Visualisers only use CPU while the window is open; close it or pause them in Settings.</li>
 <li>In the DAW, render or freeze tracks in large mixes.</li>
@@ -7621,7 +7789,7 @@ cmake --build build --config Release
 <p>The DELUGE FX effects were copied from the Deluge community firmware repository. 31 files are byte-identical to the original. To build them outside the hardware, small stand-ins were written for the firmware headers (memory, parameters, tables) along with a portable version of the Argon vector library. Only one firmware file was changed: the impulse-response processor of the analogue delay, so that computers use its scalar path, which the firmware itself documents as equivalent.</p>
 <p>Audio is converted to the Deluge's 32-bit fixed point, processed in 64-sample blocks with the same parameter conversions as the device's menus, and converted back to floating point. Because the Deluge runs at 44.1 kHz, the effect rates are rescaled to the host sample rate so times match in milliseconds. A fixed −12.96 dB gain compensates the Deluge's output stage, so the rack at neutral does not change the level.</p>
 <h2 id="en-hizo-presets">Presets</h2>
-<p>The 288 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets and the 32 from version 0.5 are produced by scripts that combines per-category design rules (which engines, which interconnected modulators, which macros).</p>
+<p>The 512 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets, the 32 from version 0.5 and the 224 from 0.7 are produced by scripts that combine per-category design rules (which engines, which interconnected modulators, which macros). For the 0.7 ones the generator also checks that tonal sounds stay in tune with the note and that they change over 40 seconds.</p>
 <h2 id="en-hizo-pruebas">Testing</h2>
 <ul>
 <li>A dedicated test bench with modes for engine stability, parameter sweeps, CPU use, loading every preset, the interface and the Deluge rack's gain.</li>
@@ -7790,6 +7958,42 @@ cmake --build build --config Release
 <td><strong>Bouncing Bodies</strong></td>
 <td>Ping Pong Drum, Marble Bar, Bell Drop, Tabla Physics, Square Skins, Low Gravity, Spring Plate, Squiz Bounce</td>
 </tr>
+<tr>
+<td><strong>Strings</strong></td>
+<td>Solo Violin Aria, Viola Lament, Cello Cantabile, Double Bass Arco, Sul Ponticello Ghost, Flautando Cello, Fiddle in the Rafters, Con Sordino Elegy, String Quartet Chorale, Chamber Strings Evening, Symphonic Strings, Celli and Basses, Muted Strings Nocturne, Divisi Cluster, Harmonics Sky, Strings Through Glass, Frozen Orchestra, Tremolo Storm, Pizzicato Garden, Spiccato Engine, Col Legno Rain, Threnody Cluster, Micropolyphony, Crescendo Swells, Portamento Ensemble, Bowed String Machine, Open Fifths Drone, Reversed Strings, Erhu Mist, Sympathetic Strings, Worn Tape Strings, Violin in Pieces, Basses Under Ice, Baroque Consort</td>
+</tr>
+<tr>
+<td><strong>Hurdy-Gurdy</strong></td>
+<td>Zanfona de Santiago, Vielle à Roue en Sol, Gurdy Dance, Drehleier Nacht, Gurdy in the Grain, Shifted Bourdon, Wheel and Echo, Rusted Crank, Bourdon Cathedral, Gurdy Chords</td>
+</tr>
+<tr>
+<td><strong>Acoustic Hybrids</strong></td>
+<td>Shakuhachi Dusk, Ney of Sand, Pan Pipes Cloud, Ocarina of Clay, Breath Organ, Whistle Wind, Chalumeau Clarinet, Oboe of Bark, Bassoon Shadow, Accordion Musette, Harmonium Hymn, Sheng Mouth Organ, Horn in the Valley, Muted Trumpet Smoke, Brass Choir Dawn, Tuba Breath, Vowel Choir, Monks Below, Breathing Voice, Overtone Singer, Whispers in the Nave, Rosewood Marimba, Vibraphone Motor, Glockenspiel Frost, Gamelan Bronze, Steel Pan Harbour, Kalimba Thumb, Bowed Vibes, Singing Bowl, Nylon Courtyard, Concert Harp Mist, Koto Garden, Oud Smoke, Sitar Jawari, Harpsichord Hall, Felt Piano Memory, Tine Piano Dream, Celesta Box, Prepared Piano Bolts, Toy Piano Attic, Clavichord Whisper, Glass Harmonica, Bowed Cymbal Rite, Waterphone Spirits, Sarangi Night, Didgeridoo Earth, Jew Harp Spirit, Cello Through Wood, Hang Drum Light, Tabla Talk, Mbira Waters, Bowed Psaltery, Cajón Ghost Notes, Music Box Hall, Contrabassoon Mud, Recorder Consort</td>
+</tr>
+<tr>
+<td><strong>Organic Pads</strong></td>
+<td>Moss Cathedral, Breathing Hills, Slow Tidepool, Lichen Light, Fern Unfurling, Amber Hours, Under the Canopy, Warm Peat, River Mist Choir, Pollen Drift, Woodsmoke Evening, Root Memory, Spore Halo, Tide of Linen, Honey Wax, Winter Orchard, Clay and Rain, Heather Wind, Distant Bells Field, Feathered Dusk, Cedar Sleep, Blooming Dark, Kelp Forest, Sun Through Leaves, Petals on Water, Mycelium Hymn, Glacier Breath, Quiet Bloom</td>
+</tr>
+<tr>
+<td><strong>Living Textures</strong></td>
+<td>Rain on Tin, Cicada Noon, Frog Pond, Creaking Ship, Glacier Groans, Beehive, Embers Settling, Whale Song Deep, Wind in the Pines, Insect Orchestra, Dripping Cave, Breathing Machine, Swamp Gas, Night Highway, Rookery, Tidal Organ, Forge at Dusk, Rustling Paper, Clock Shop, Subterranean River, Morning Aviary, Static Bloom, Glass Wind Chimes, Termite Mound, Breathing Walls, Heartbeat Forest, Tin Can Telephone, Volcanic Vent, Singing Wires, Murmuration</td>
+</tr>
+<tr>
+<td><strong>Organic Keys</strong></td>
+<td>Driftwood Keys, Bamboo Hammers, Copper Rain Keys, Gear Dulcimer, Reed Organ Keys, Wooden Piano Dream, Bowed Glass Keys, Plucked Air, Neuron Piano, Rubber Band Harp, Clay Pot Keys, Lithophone, Rhodes in the Fog, Wire Harpsichord, Seed Pod Rattle Keys, Spectral Vibes, Kuramoto Bells, Water Glass Keys</td>
+</tr>
+<tr>
+<td><strong>Organic Bass</strong></td>
+<td>Gut String Bass, Bowed Bass Pulse, Duffing Sub, Didge Bass, Tabla Bass Bend, Moss Reed Bass, Clay Bass Drum, Neuron Bass, Gendy Bass Growl, Kalimba Bass, Mackey Cello Bass, Wooden Sub Pluck, Circle Bass Gears, Kuramoto Bass Swarm, Bowed Tuba Bass, Mud Bubble Bass</td>
+</tr>
+<tr>
+<td><strong>Organic Leads</strong></td>
+<td>Throat Singer Lead, Bowed Saw Lead, Theremin Garden, Reed Whistle Lead, Neuron Flute, Mackey Violin Lead, Duffing Ocarina, Circle Reed Lead, Erhu Ghost Lead, Sprott Horn, Kuramoto Voice, Nose Flute, Cello Lead Night, Gendy Bird Lead, Wire Fiddle, Bowed Membrane Lead</td>
+</tr>
+<tr>
+<td><strong>Organic Percussion</strong></td>
+<td>Frame Drum Heart, Djembe Slap, Wood Block Forest, Log Drum Valley, Udu Drop, Bouncing Pebbles, Timpani Roll Storm, Gong Bloom, Shaker Seeds, Rain Stick, Talking Drum, Bone Rattle, Temple Bell Strike, Snare of Twigs, Kick of Earth, Clap Circle</td>
+</tr>
 </tbody>
 </table>
 <h2 id="en-ap-ids">Parameter names in the DAW</h2>
@@ -7884,6 +8088,14 @@ cmake --build build --config Release
 <tr>
 <td>0.5</td>
 <td>SuperCollider generators: Gendy, Maps, Ecosystems, Noise and Membrane engines; random triggers; distributions; LFO waves with memory; Friction and Spring filters; seven attractors; six spectral and cycle effects; 32 presets.</td>
+</tr>
+<tr>
+<td>0.6</td>
+<td>Drive without aliasing, Engine HQ on every engine that needs it, calibrated engine levels, about 20 % less CPU.</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>224 new presets (512 in total): strings, hurdy-gurdies, acoustic hybrids and organic families, all with micro-variation and slow evolution.</td>
 </tr>
 </tbody>
 </table>

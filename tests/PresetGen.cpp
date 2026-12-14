@@ -131,6 +131,17 @@ namespace
         return true;
     }
 
+    // 0.6 categories: plucked, struck and percussive patches are levelled on their short note (a 6 s hold
+    // would be mostly silence and push the attack into the limiter)
+    bool shortSound (const PresetInfo& info)
+    {
+        static const StringArray cats { "Strings", "Hurdy-Gurdy", "Acoustic Hybrids", "Organic Pads", "Living Textures",
+                                        "Organic Keys", "Organic Bass", "Organic Leads", "Organic Percussion" };
+        if (! cats.contains (info.category)) return false;
+        for (auto* t : { "Percussive", "Pluck", "Keys", "Mallet", "Drum" }) if (info.tags.contains (t)) return true;
+        return false;
+    }
+
     struct Meas { float rms = 0, peak = 0, motion = 0; int nans = 0; };
     Meas measure (CaosmoProcessor& p, const PresetInfo& info, bool longHold = false)
     {
@@ -177,12 +188,88 @@ namespace
     }
 }
 
+
+// Audition: renders every patch of one preset file to a WAV (levelled like the bank) and prints its metrics,
+// so a new bank can be checked by measurement and by ear before it is generated.
+//   CaosmoTest audition presets/factory4.txt out_dir [name-filter]
+int auditionPresets (const File& src, const File& outDir, const String& filter, double holdS)
+{
+    Array<Preset> list;
+    for (auto line : StringArray::fromLines (src.loadFileAsString()))
+    {
+        line = line.trim();
+        if (line.isEmpty() || line.startsWith ("#")) continue;
+        if (line.startsWith ("@"))
+        {
+            auto parts = StringArray::fromTokens (line.substring (1), "|", "");
+            Preset p; p.info.name = parts[0].trim(); p.info.category = parts[1].trim();
+            p.info.tags = StringArray::fromTokens (parts[2].trim(), ";", ""); p.info.tags.removeEmptyStrings();
+            p.info.description = parts[3].trim(); p.experimental = true;
+            list.add (p);
+        }
+        else if (! list.isEmpty()) list.getReference (list.size() - 1).lines.add (line);
+    }
+    outDir.createDirectory();
+    int errors = 0;
+    std::printf ("name\tcategory\tgainDb\trms\tpeak\tmotion\tnans\n");
+    for (auto& pr : list)
+    {
+        if (filter.isNotEmpty() && ! pr.info.name.containsIgnoreCase (filter)) continue;
+        auto p = freshProc(); lastError = {};
+        if (! apply (*p, pr)) { std::printf ("!! %s: %s\n", pr.info.name.toRawUTF8(), lastError.toRawUTF8()); ++errors; continue; }
+        setValue (*p, "m_limon", "1"); setValue (*p, "m_ceil", "-0.8");
+        auto m = measure (*p, pr.info, ! shortSound (pr.info));
+        float gainDb = m.rms > 1e-5f ? Decibels::gainToDecibels (0.12f / m.rms) : 0.f;
+        gainDb = jlimit (-18.f, 12.f, gainDb);
+        auto p2 = freshProc(); apply (*p2, pr); setValue (*p2, "m_limon", "1"); setValue (*p2, "m_ceil", "-0.8");
+        for (int l = 0; l < kNumLanes; ++l)
+        {
+            const float cur = p2->apvts.getRawParameterValue (laneId (l, "level"))->load();
+            setValue (*p2, laneId (l, "level"), String (jlimit (-60.f, 12.f, cur + gainDb)));
+        }
+        // the same notes as the bank's level check, held holdS seconds (default 8, the evolution) and released for 3 s
+        std::vector<int> notes { 57, 64 };
+        const String t = pr.info.tags.joinIntoString (";");
+        if (t.contains ("Bass")) notes = { 36 };
+        else if (t.contains ("Pad") || t.contains ("Drone") || t.contains ("Texture") || t.contains ("Ensemble")) notes = { 48, 55, 60, 64 };
+        else if (t.contains ("Lead") || t.contains ("Solo")) notes = { 60 };
+        else if (t.contains ("Percussive")) notes = { 48 };
+        const int bs = 256; const double sr = 48000.0; const int hold = (int) (holdS * sr), total = (int) ((holdS + 3.0) * sr);
+        AudioBuffer<float> buf (2, bs), all (2, total); MidiBuffer mb; int nans = 0; float peak = 0;
+        for (int pos = 0; pos < total; pos += bs)
+        {
+            mb.clear();
+            if (pos == 0) for (int n : notes) mb.addEvent (MidiMessage::noteOn (1, n, (uint8) 100), 0);
+            if (pos <= hold && hold < pos + bs) for (int n : notes) mb.addEvent (MidiMessage::noteOff (1, n), hold - pos);
+            p2->processBlock (buf, mb);
+            const int nn = std::min (bs, total - pos);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < nn; ++i)
+            {
+                const float v = buf.getSample (c, i);
+                if (! std::isfinite (v)) { ++nans; continue; }
+                peak = std::max (peak, std::abs (v)); all.setSample (c, pos + i, v);
+            }
+        }
+        double s2 = 0; for (int c = 0; c < 2; ++c) for (int i = 0; i < hold; ++i) s2 += (double) all.getSample (c, i) * all.getSample (c, i);
+        const float rms = (float) std::sqrt (s2 / (2.0 * hold));
+        auto f = outDir.getChildFile (File::createLegalFileName (pr.info.name).replace (" ", "_") + ".wav");
+        f.deleteFile();
+        WavAudioFormat wav;
+        if (std::unique_ptr<AudioFormatWriter> w { wav.createWriterFor (new FileOutputStream (f), sr, 2, 24, {}, 0) })
+            w->writeFromAudioSampleBuffer (all, 0, total);
+        if (nans > 0 || rms < 0.01f) ++errors;
+        std::printf ("%s\t%s\t%+.1f\t%.3f\t%.3f\t%.2f\t%d\n", pr.info.name.toRawUTF8(), pr.info.category.toRawUTF8(), gainDb, rms, peak, m.motion, nans);
+        std::fflush (stdout);
+    }
+    return errors;
+}
+
 int generatePresets (const File& src, const File& out)
 {
     Array<Preset> list;
     StringArray all = StringArray::fromLines (src.loadFileAsString());
     const int firstExtra = all.size();
-    for (auto* name : { "factory2.txt", "factory3.txt" })
+    for (auto* name : { "factory2.txt", "factory3.txt", "factory4.txt" })
     {
         auto extra = src.getSiblingFile (name);
         if (extra.existsAsFile()) all.addArray (StringArray::fromLines (extra.loadFileAsString()));
@@ -211,7 +298,7 @@ int generatePresets (const File& src, const File& out)
         lastError = {};
         if (! apply (*p, pr)) { std::printf ("!! %s: %s\n", pr.info.name.toRawUTF8(), lastError.toRawUTF8()); ++errors; continue; }
         setValue (*p, "m_limon", "1"); setValue (*p, "m_ceil", "-0.8");
-        auto m = measure (*p, pr.info, pr.experimental);
+        auto m = measure (*p, pr.info, pr.experimental && ! shortSound (pr.info));
         const float target = 0.12f;
         float gainDb = m.rms > 1e-5f ? Decibels::gainToDecibels (target / m.rms) : 0.f;
         gainDb = jlimit (-18.f, 12.f, gainDb);
@@ -222,7 +309,7 @@ int generatePresets (const File& src, const File& out)
             const float cur = p2->apvts.getRawParameterValue (laneId (l, "level"))->load();
             setValue (*p2, laneId (l, "level"), String (jlimit (-60.f, 12.f, cur + gainDb)));
         }
-        auto m2 = measure (*p2, pr.info, pr.experimental);
+        auto m2 = measure (*p2, pr.info, pr.experimental && ! shortSound (pr.info));
         const bool bad = m2.nans > 0 || m2.rms < 0.01f;
         if (bad) ++errors;
         std::printf ("%s %-24s %-16s rms %.3f -> %.3f (%+.1f dB) peak %.3f motion %.2f%s\n", bad ? "!!" : "  ", pr.info.name.toRawUTF8(), pr.info.category.toRawUTF8(), m.rms, m2.rms, gainDb, m2.peak, m2.motion,

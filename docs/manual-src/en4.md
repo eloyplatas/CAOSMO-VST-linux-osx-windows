@@ -26,7 +26,7 @@ The arrows on the top bar step through the filtered list.
 
 A preset stores every parameter, the routes (including those created with MIDI Learn), the four VENV shapes, the keytrack curve and the EQ snapshots. It does not store interface preferences. *Settings → OPEN PRESETS FOLDER* opens the preset folder.
 
-## The 20 categories {#presets-categorias}
+## The 29 categories {#presets-categorias}
 
 | Category | Presets | What you'll find |
 | --- | --- | --- |
@@ -50,6 +50,15 @@ A preset stores every parameter, the routes (including those created with MIDI L
 | Stochastic | 12 | Gendy, Noise and random triggers: Xenakis, Poisson rain, human clocks, coin-flip sequences. |
 | Neurons & Maps | 12 | SuperCollider's maps played in tune and the Ecosystems models: neurons, chemical clocks, predators and prey. |
 | Bouncing Bodies | 8 | Membrane: balls bouncing on drums, bars and bells. |
+| Strings | 34 | Bowed strings: soloists, quartet, orchestra, extended techniques and processed sections. |
+| Hurdy-Gurdy | 10 | Zanfonas and vielles: fixed drones, the trompette in time with the hand, processed versions. |
+| Acoustic Hybrids | 56 | Winds, reeds, brass, voices, mallets, plucked strings, keyboards and world instruments. |
+| Organic Pads | 28 | Pads that breathe: two engines with lives of their own drifting apart and together. |
+| Living Textures | 30 | Living soundscapes: rain, insects, ice, fire, water, breathing machines. |
+| Organic Keys | 18 | Keyboards of wood, stone, glass and metal; no two notes alike. |
+| Organic Bass | 16 | Acoustic and tuned chaos-engine basses, with movement inside the note. |
+| Organic Leads | 16 | Expressive solo voices: musical saw, theremin, flutes, reeds, fiddles. |
+| Organic Percussion | 16 | Hand drums, woods, bells, rattles and rain. |
 
 The full list is in the appendix.
 
@@ -181,7 +190,7 @@ Audio is converted to the Deluge's 32-bit fixed point, processed in 64-sample bl
 
 ## Presets {#hizo-presets}
 
-The 288 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets and the 32 from version 0.5 are produced by scripts that combines per-category design rules (which engines, which interconnected modulators, which macros).
+The 512 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets, the 32 from version 0.5 and the 224 from 0.7 are produced by scripts that combine per-category design rules (which engines, which interconnected modulators, which macros). For the 0.7 ones the generator also checks that tonal sounds stay in tune with the note and that they change over 40 seconds.
 
 ## Testing {#hizo-pruebas}
 
@@ -244,6 +253,8 @@ To automate the sound without touching presets, use the **macros**: their names 
 | 0.3 | 128 experimental, evolving presets. |
 | 0.4 | DELUGE FX rack, GPL v3 licence, Windows and macOS, constant latency, complete manual. |
 | 0.5 | SuperCollider generators: Gendy, Maps, Ecosystems, Noise and Membrane engines; random triggers; distributions; LFO waves with memory; Friction and Spring filters; seven attractors; six spectral and cycle effects; 32 presets. |
+| 0.6 | Drive without aliasing, Engine HQ on every engine that needs it, calibrated engine levels, about 20 % less CPU. |
+| 0.7 | 224 new presets (512 in total): strings, hurdy-gurdies, acoustic hybrids and organic families, all with micro-variation and slow evolution. |
 
 ## Licence {#ap-licencia}
 

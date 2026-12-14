@@ -155,6 +155,7 @@ static double shapeDistance (const Shape& a, const Shape& b)
 }
 
 int generatePresets (const File& src, const File& out);
+int auditionPresets (const File& src, const File& outDir, const String& filter, double holdS);
 
 int main (int argc, char** argv)
 {
@@ -601,6 +602,9 @@ int main (int argc, char** argv)
             std::printf ("state round-trip: shape '%s' pts %d, key pts %d\n", q->venvTree (0).getProperty ("name").toString().toRawUTF8(), q->getShape (0).n, q->getKeyCurve().n);
         }
     }
+    if (mode == "audition")
+        return auditionPresets (File::getCurrentWorkingDirectory().getChildFile (argv[2]),
+                                File::getCurrentWorkingDirectory().getChildFile (argc > 3 ? argv[3] : "test_out/audition"), argc > 4 ? String (argv[4]) : String(), argc > 5 ? String (argv[5]).getDoubleValue() : 8.0) > 0 ? 1 : 0;
     if (mode == "genpresets")
         return generatePresets (File::getCurrentWorkingDirectory().getChildFile ("presets/factory.txt"),
                                 File::getCurrentWorkingDirectory().getChildFile ("presets/factory_presets.xml")) > 0 ? 1 : 0;
