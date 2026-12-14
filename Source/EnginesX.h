@@ -376,7 +376,7 @@ struct EMembrane
         for (int i = 0; i < M; ++i)
         {
             const float ratio = std::pow (r[i], 1.f + 0.35f * tension), f = f0 * ratio;
-            const bool ok = i < nm && f < sr * 0.45f;
+            const bool ok = i < nm && f < std::min (sr * 0.45f, 21000.f);   // audible modes only: same strike balance at any engine rate (0.6)
             const float w = k2Pi * f / sr; cw[i] = std::cos (w); sw[i] = std::sin (w);
             const float tau = decay / (1.f + 0.5f * (ratio - 1.f));
             gk[i] = ok ? std::exp (-1.f / (std::max (tau, 0.005f) * sr)) : 0.f;
@@ -385,6 +385,7 @@ struct EMembrane
             pl[i] = 1.f - std::max (0.f, pan); pr[i] = 1.f + std::min (0.f, pan);
         }
         for (int i = 0; i < M; ++i) wk[i] /= std::max (wsum, 1e-3f);
+        const float noiseG = std::sqrt (48000.f / sr);   // strike noise: same density at any engine rate
         if (pendingStrike)
         {
             pendingStrike = false;
@@ -405,7 +406,7 @@ struct EMembrane
                 }
             }
             float noise = 0;
-            if (burst > 0) { noise = rng.bi() * burstAmp * strikeP * 0.4f * (float) burst / (0.003f * sr); --burst; }
+            if (burst > 0) { noise = rng.bi() * burstAmp * strikeP * 0.4f * noiseG * (float) burst / (0.003f * sr); --burst; }
             float oL = 0, oR = 0;
             for (int i = 0; i < M; ++i)
             {

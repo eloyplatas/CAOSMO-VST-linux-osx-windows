@@ -108,6 +108,7 @@ bool PresetManager::load (int index)
             state.appendChild (c.createCopy(), nullptr);
         }
     }
+    if (! p.factory && ! saved.hasProperty ("levelCal")) state.removeProperty ("levelCal", nullptr);   // user preset from before 0.6
     state.setProperty ("presetName", p.name, nullptr); state.setProperty ("presetCategory", p.category, nullptr); state.setProperty ("presetKey", p.key(), nullptr);
     proc.undo.beginNewTransaction();
     MemoryBlock mb; { std::unique_ptr<XmlElement> x (state.createXml()); AudioProcessor::copyXmlToBinary (*x, mb); }

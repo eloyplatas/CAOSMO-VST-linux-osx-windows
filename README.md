@@ -18,6 +18,13 @@ What it offers:
 -Formats VST3 and a standalone application for Linux, Windows and macOS (universal).
 
 
+## New in 0.6: cleaner and consistent
+
+- **Lane Drive without aliasing.** The five Drive flavours run at 4x oversampling, and the Wavefolder adds first-order ADAA. With a 1.76 kHz tone and Drive at 100 %, the energy off the harmonic series drops from -6 dB (Fold, Wavefolder) and -26 dB (Clip) to between -50 and -54 dB, the level of the clean signal. The oversampler adds a constant 27-sample latency, reported to the host.
+- **Engine HQ for every engine that needs it.** Logistic/Henon, Lorenz Additive, Wave Grains, Bowed String, Mackey-Glass, Ecosystems and Membrane run at 2x below 64 kHz. Gray-Scott, the Per Sample map clock, the bow's loop filter and the drum's strike noise are now defined in real time, not per sample. Every engine now gives the same spectrum at 44.1, 48 and 96 kHz (under 1.3 dB, previously up to 5.4 dB).
+- **Engine levels calibrated.** At their default settings all 17 engines sit at -15 dB (previously -9 to -19 dB). Sessions and user presets saved with an earlier version keep their old levels; the factory bank has been re-levelled.
+- New `CaosmoTest` checks, run by CI on Linux: `levels`, `srcheck`, `drivealias`, `legacy`.
+
 ## New in 0.5: generators from SuperCollider
 
 - Five new engines: **Gendy** (Xenakis' dynamic stochastic synthesis), **Maps** (Latoocarfian, Standard, Gingerbread, Cusp, Quad, LinCong, FBSine, Crackle, Logistic, Henon, iterated in time with the note), **Ecosystems** (FitzHugh-Nagumo, Brusselator, Oregonator, Lotka-Volterra, Arneodo-Coullet-Tresser, Spruce Budworm), **Noise** (white, pink, brown, gray, clip, Crackle, Dust) and **Membrane** (a bouncing ball on a modal drum, bar or bell).

@@ -1,5 +1,6 @@
 // Offline test harness: renders every engine, checks level / NaN / pitch, sweeps parameters, times CPU.
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_dsp/juce_dsp.h>
 #include "../Source/PluginProcessor.h"
 #include "../Source/PresetManager.h"
 #include "../Source/PluginEditor.h"
@@ -75,6 +76,82 @@ static void writeWav (const File& f, const std::vector<float>& L, const std::vec
     AudioBuffer<float> b (2, (int) L.size());
     for (size_t i = 0; i < L.size(); ++i) { b.setSample (0, (int) i, L[i]); b.setSample (1, (int) i, R[i]); }
     w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+//==============================================================================
+// Measurements for Engine HQ, the lane Drive oversampler and the engine level trims (0.6)
+static std::unique_ptr<CaosmoProcessor> freshAt (double rate, bool hq = true)
+{
+    auto p = std::make_unique<CaosmoProcessor>();
+    p->setPlayConfigDetails (0, 2, rate, 256);
+    setP (*p, "hq", hq ? 1.f : 0.f);
+    p->prepareToPlay (rate, 256);
+    return p;
+}
+
+static std::vector<float> renderMono (CaosmoProcessor& p, double rate, std::vector<int> notes, float holdS)
+{
+    const int bs = 256, total = (int) (holdS * rate);
+    AudioBuffer<float> buf (2, bs); MidiBuffer mb; std::vector<float> mono; mono.reserve ((size_t) total);
+    for (int pos = 0; pos < total; pos += bs)
+    {
+        mb.clear(); if (pos == 0) for (int n : notes) mb.addEvent (MidiMessage::noteOn (1, n, (uint8) 110), 0);
+        p.processBlock (buf, mb);
+        for (int i = 0; i < bs; ++i) mono.push_back (0.5f * (buf.getSample (0, i) + buf.getSample (1, i)));
+    }
+    return mono;
+}
+
+// Welch power spectrum (Hann, 50 % overlap) with ~5.9 Hz bins at any rate
+static std::vector<double> powerSpectrum (const std::vector<float>& x, double rate, int skip)
+{
+    int order = 13; while ((double) (1 << order) / rate < 8192.0 / 48000.0) ++order;
+    const int N = 1 << order; dsp::FFT fft (order);
+    std::vector<float> w ((size_t) N), buf ((size_t) 2 * N); std::vector<double> acc ((size_t) N / 2 + 1, 0.0);
+    for (int i = 0; i < N; ++i) w[(size_t) i] = 0.5f - 0.5f * std::cos (6.2831853f * (float) i / (float) N);
+    int frames = 0;
+    for (int st = skip; st + N <= (int) x.size(); st += N / 2, ++frames)
+    {
+        std::fill (buf.begin(), buf.end(), 0.f);
+        for (int i = 0; i < N; ++i) buf[(size_t) i] = x[(size_t) (st + i)] * w[(size_t) i];
+        fft.performFrequencyOnlyForwardTransform (buf.data());
+        for (int k = 0; k <= N / 2; ++k) acc[(size_t) k] += (double) buf[(size_t) k] * buf[(size_t) k];
+    }
+    for (auto& a : acc) a /= std::max (1, frames);
+    return acc;
+}
+
+static double bandPowerDb (const std::vector<double>& P, double rate, double lo, double hi)
+{
+    const double N = (double) (P.size() - 1) * 2.0; double sum = 0;
+    for (size_t k = 0; k < P.size(); ++k) { const double f = (double) k * rate / N; if (f >= lo && f < hi) sum += P[k]; }
+    return 10.0 * std::log10 (sum + 1e-30);
+}
+
+static double rmsDb (const std::vector<float>& x, int skip)
+{
+    double sum = 0; for (size_t i = (size_t) skip; i < x.size(); ++i) sum += (double) x[i] * x[i];
+    return 10.0 * std::log10 (sum / (double) std::max<size_t> (1, x.size() - (size_t) skip) + 1e-30);
+}
+
+// Spectral shape of one engine (third-octave bands 1-20 kHz relative to the total) and its level
+struct Shape { double band[13] {}; double level = 0; };   // third octaves 1-20 kHz
+static Shape engineShape (int engine, int note, double rate, bool hq)
+{
+    auto p = freshAt (rate, hq);
+    setP (*p, laneId (0, "engine"), (float) engine); setP (*p, laneId (1, "engine"), 0.f); setP (*p, laneId (2, "engine"), 0.f);
+    auto x = renderMono (*p, rate, { note }, 8.f);
+    const int skip = (int) (0.5 * rate);
+    auto P = powerSpectrum (x, rate, skip);
+    Shape sh; sh.level = rmsDb (x, skip);
+    const double tot = bandPowerDb (P, rate, 20, 20000);
+    double f = 1000.0;
+    for (int b = 0; b < 13; ++b, f *= std::pow (2.0, 1.0 / 3.0)) sh.band[b] = bandPowerDb (P, rate, f, f * std::pow (2.0, 1.0 / 3.0)) - tot;
+    return sh;
+}
+static double shapeDistance (const Shape& a, const Shape& b)
+{   // bands below -90 dB (float noise, inaudible) count as -90
+    double d = 0; for (int i = 0; i < 13; ++i) d += std::fabs (std::max (a.band[i], -90.0) - std::max (b.band[i], -90.0)); return d / 13.0;
 }
 
 int generatePresets (const File& src, const File& out);
@@ -216,6 +293,106 @@ int main (int argc, char** argv)
                     std::printf ("%s %-16s %-12s %-12s rms %6.3f peak %6.3f pitch %7.1f\n", bad ? "!!" : "  ", sp.name, sp.c[ci].name, sp.c[ci].opts[o], r.rms, r.peak, r.pitch);
                 }
         }
+    }
+    if (mode == "bands")
+    {   // per-band detail of one engine: CaosmoTest bands <engine> <note> <rateA> <rateB> [hq]
+        const int e = String (argv[2]).getIntValue(), note = String (argv[3]).getIntValue();
+        const double ra = String (argv[4]).getDoubleValue(), rb = String (argv[5]).getDoubleValue();
+        const bool hq = argc < 7 || String (argv[6]).getIntValue() != 0;
+        auto a = engineShape (e, note, ra, hq), b = engineShape (e, note, rb, hq);
+        double f = 1000.0;
+        for (int i = 0; i < 13; ++i, f *= std::pow (2.0, 1.0 / 3.0)) std::printf ("%7.0f Hz %7.1f %7.1f  %+5.1f\n", f, a.band[i], b.band[i], a.band[i] - b.band[i]);
+        std::printf ("level %.1f / %.1f dB\n", a.level, b.level);
+    }
+    if (mode == "legacy")
+    {   // a session saved before 0.6 (no "levelCal") keeps the old engine levels; a new one gets the trims
+        auto level = [] (CaosmoProcessor& p)
+        { auto x = renderMono (p, 48000.0, { 57 }, 2.f); return rmsDb (x, 24000); };
+        auto a = freshAt (48000.0); setP (*a, laneId (0, "engine"), 12.f);   // Circle Map: -6 dB trim
+        MemoryBlock mb; a->getStateInformation (mb);
+        auto xml = AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        xml->removeAttribute ("levelCal");
+        MemoryBlock old; AudioProcessor::copyXmlToBinary (*xml, old);
+        auto b = freshAt (48000.0); b->setStateInformation (old.getData(), (int) old.getSize());
+        auto c = freshAt (48000.0); c->setStateInformation (mb.getData(), (int) mb.getSize());
+        const double la = level (*b), lc = level (*c);
+        MemoryBlock again; b->getStateInformation (again);
+        auto x2 = AudioProcessor::getXmlFromBinary (again.getData(), (int) again.getSize());
+        const bool ok = std::fabs ((la - lc) - 6.0) < 0.5 && ! x2->hasAttribute ("levelCal");
+        std::printf ("%s old session %.1f dB, new session %.1f dB (expect +6), re-saved old session stays legacy: %s, latency %d samples\n",
+                     ok ? "  " : "!!", la, lc, x2->hasAttribute ("levelCal") ? "no" : "yes", c->getLatencySamples());
+        return ok ? 0 : 1;
+    }
+    if (mode == "levels")
+    {   // level of every engine at its defaults, one note at 220 Hz: the data behind engineTrim()
+        int bad = 0;
+        std::printf ("%-18s %8s %8s\n", "engine", "raw dB", "trimmed");
+        for (int e = 1; e <= kNumEngines; ++e)
+        {
+            // loudest 400 ms window, so the percussive Membrane counts like the sustained engines
+            auto p = freshAt (48000.0);
+            setP (*p, laneId (0, "engine"), (float) e); setP (*p, laneId (1, "engine"), 0.f); setP (*p, laneId (2, "engine"), 0.f);
+            auto x = renderMono (*p, 48000.0, { 57 }, 4.f);
+            double lv = -200.0;
+            for (size_t st = 0; st + 19200 <= x.size(); st += 4800)
+            { double sum = 0; for (size_t i = st; i < st + 19200; ++i) sum += (double) x[i] * x[i]; lv = std::max (lv, 10.0 * std::log10 (sum / 19200.0 + 1e-30)); }
+            const double untrimmed = lv - 20.0 * std::log10 (engineTrim (e));   // the processor applies the trim
+            const bool b = std::fabs (lv + 15.0) > 1.5;     // target -15 dB (engineTrim)
+            bad += b ? 1 : 0;
+            std::printf ("%s %-16s %7.1f %8.1f\n", b ? "!!" : "  ", specs[(size_t) e].name, untrimmed, lv);
+        }
+        std::printf ("%d engines outside -15 +-1.5 dB\n", bad);
+        return bad > 0 ? 1 : 0;
+    }
+    if (mode == "srcheck")
+    {   // Engine HQ: an engine should sound the same at 44.1, 48 and 96 kHz (mean third-octave difference, dB)
+        int bad = 0;
+        std::printf ("%-18s %9s %9s %9s %9s\n", "engine", "44>96 A3", "48>96", "44>96 A5", "HQ off");
+        for (int e = 1; e <= kNumEngines; ++e)
+        {
+            double d[4] {};
+            for (int note : { 57, 81 })
+            {
+                const auto r96 = engineShape (e, note, 96000.0, true);
+                d[note == 57 ? 0 : 2] = std::max (d[note == 57 ? 0 : 2], shapeDistance (engineShape (e, note, 44100.0, true), r96));
+                d[1] = std::max (d[1], shapeDistance (engineShape (e, note, 48000.0, true), r96));
+                if (note == 81) d[3] = shapeDistance (engineShape (e, note, 48000.0, false), engineShape (e, note, 96000.0, false));
+            }
+            const double worst = std::max ({ d[0], d[1], d[2] });
+            const bool b = worst > 2.0;
+            bad += b ? 1 : 0;
+            std::printf ("%s %-16s %8.1f %9.1f %9.1f %9.1f\n", b ? "!!" : "  ", specs[(size_t) e].name, d[0], d[1], d[2], d[3]);
+            std::fflush (stdout);
+        }
+        std::printf ("%d engines over 2 dB\n", bad);
+        return bad > 0 ? 1 : 0;
+    }
+    if (mode == "drivealias")
+    {   // near-sine (locked Kuramoto) at 1760 Hz through the lane Drive: power off the harmonic series
+        const char* fl[] = { "Tape", "Clip", "Fold", "Transformer", "Wavefolder" };
+        int bad = 0;
+        for (int f = -1; f < 5; ++f)
+        {
+            auto p = freshAt (48000.0);
+            setP (*p, laneId (0, "engine"), 1.f); setP (*p, engId (0, 1, "k"), 15.f); setP (*p, engId (0, 1, "spread"), 0.f);
+            setP (*p, engId (0, 1, "nosc"), 3.f); setP (*p, laneId (1, "engine"), 0.f); setP (*p, laneId (2, "engine"), 0.f);
+            if (f >= 0) { setP (*p, laneId (0, "drive"), 1.f); setP (*p, laneId (0, "dflav"), (float) f); }
+            auto x = renderMono (*p, 48000.0, { 93 }, 3.f);
+            auto P = powerSpectrum (x, 48000.0, 24000);
+            const double N = (double) (P.size() - 1) * 2.0, f0 = 1760.0;
+            double harm = 0, inh = 0;
+            for (size_t k = 1; k < P.size(); ++k)
+            {
+                const double fr = (double) k * 48000.0 / N; if (fr > 20000) break;
+                const double h = fr / f0;
+                (std::fabs (h - std::round (h)) * f0 < 30.0 ? harm : inh) += P[k];
+            }
+            const double db = 10.0 * std::log10 (inh / harm);
+            const bool b = db > -35.0;
+            bad += b ? 1 : 0;
+            std::printf ("%s %-12s off-harmonic %6.1f dB\n", b ? "!!" : "  ", f < 0 ? "no drive" : fl[f], db);
+        }
+        return bad > 0 ? 1 : 0;
     }
     if (mode == "cpu")
     {

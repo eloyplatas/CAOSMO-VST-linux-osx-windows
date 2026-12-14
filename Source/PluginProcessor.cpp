@@ -47,8 +47,10 @@ CaosmoProcessor::CaosmoProcessor()
     for (auto& b : fx) for (auto& s : b) s = std::make_unique<FxSlot>();
     ensureStateChildren();
     for (int l = 0; l < kNumLanes; ++l) apvts.addParameterListener (laneId (l, "eqsnap"), this);
+    apvts.addParameterListener ("hq", this);
     apvts.state.addListener (this);
     syncShapesFromTree(); syncEqFromTree();
+    apvts.state.setProperty ("levelCal", 1, nullptr);
     initState = apvts.copyState();
     undo.clearUndoHistory();
 }
@@ -58,6 +60,7 @@ CaosmoProcessor::~CaosmoProcessor()
     cancelPendingUpdate();
     apvts.state.removeListener (this);
     for (int l = 0; l < kNumLanes; ++l) apvts.removeParameterListener (laneId (l, "eqsnap"), this);
+    apvts.removeParameterListener ("hq", this);
 }
 
 void CaosmoProcessor::bindRefs()
@@ -247,10 +250,17 @@ void CaosmoProcessor::eqResetSnapshots (int l)
 void CaosmoProcessor::parameterChanged (const String& id, float)
 {
     if (id.endsWith ("eqsnap")) { eqSelPending = true; triggerAsyncUpdate(); }
+    if (id == "hq") { hqPending = true; triggerAsyncUpdate(); }
 }
 
 void CaosmoProcessor::handleAsyncUpdate()
 {
+    if (hqPending.exchange (false) && sr > 0)
+    {   // engine buffers are sized for the engine rate: rebuild them with the audio callback held
+        suspendProcessing (true);
+        prepareEngines();
+        suspendProcessing (false);
+    }
     if (shapesDirtyFromTree) { ensureStateChildren(); syncShapesFromTree(); }
     if (eqReload) syncEqFromTree();
     if (eqSelPending.exchange (false))
@@ -320,10 +330,11 @@ void CaosmoProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         auto& v = *vp; v.active = false;
         for (auto& lv : v.lane)
         {
-            lv.eng.prepare (s); lv.sub.prepare (s); lv.filt.prepare (s); lv.env.sr = s; lv.env.kill();
+            lv.filt.prepare (s); lv.env.sr = s; lv.env.kill();
             lv.dcL.prepare (s); lv.dcR.prepare (s); lv.active = false;
         }
     }
+    prepareEngines();
     for (int l = 0; l < kNumLanes; ++l) { laneL[l].assign (kBlock, 0.f); laneR[l].assign (kBlock, 0.f); bus[l] = LaneBus(); }
     for (int b = 0; b < kNumBuses; ++b) { sendL[b].assign (kBlock, 0.f); sendR[b].assign (kBlock, 0.f); }
     scBufL.assign ((size_t) maxBlock, 0.f); scBufR.assign ((size_t) maxBlock, 0.f);
@@ -335,11 +346,22 @@ void CaosmoProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (int i = 0; i < kNumAttr; ++i) gAttr[i].reset ((uint32_t) i * 13u + 5u);
     for (int i = 0; i < kNumTrig; ++i) gTrig[i].reset ((uint32_t) i * 7717u + 3u);
     heldCount = 0; for (auto& h : held) h = 0; lastNote = -1; loopPos = 0;
-    setLatencySamples (master.latency()); // constant: the look-ahead delay runs whether or not the limiter is on
+    // constant: the look-ahead delay runs whether or not the limiter is on, the lane Drive oversampler always
+    setLatencySamples (master.latency() + (int) std::lround (Oversampler4::latency()));
     if (shapesDirtyFromTree) syncShapesFromTree();
 }
 
 //==============================================================================
+void CaosmoProcessor::prepareEngines()
+{
+    engOs = 1;
+    if (hqP.on()) while (sr * engOs < 64000.0) engOs *= 2;
+    engOs = std::min (engOs, 2);                    // the decimator is a single 2:1 stage
+    for (auto& vp : voices)
+        for (auto& lv : vp->lane) { lv.eng.prepare ((float) sr, engOs); lv.sub.prepare ((float) sr, engOs); lv.dec.reset(); lv.active = false; }
+    for (auto& vp : voices) vp->active = false;
+}
+
 int CaosmoProcessor::laneMaskFor (int chan) const
 {
     int m = 0;
@@ -857,14 +879,18 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
             for (int k = 0; k < R.np[type]; ++k) p[k] = k < kMotorDests ? R.ep[type][k].mod (md[LD_M1 + k]) : R.ep[type][k].get();
             for (int k = 0; k < R.nc[type]; ++k) c[k] = R.ec[type][k].geti();
             float* eL = scratch[0]; float* eR = scratch[1]; float* sL = scratch[2]; float* sR = scratch[3];
-            lv.eng.setHQ (hq); lv.sub.setHQ (hq);
-            lv.eng.render (type, p, c, f0, eL, eR, n);
+            // engines (and Sub 1) run at engOs x; Lorenz Additive keeps its own 2x only when the bank does not
+            const int os = engineNeedsOs (type) ? engOs : 1, no = n * os;
+            float* oL = os > 1 ? scratch[4] : eL; float* oR = os > 1 ? scratch[5] : eR;
+            lv.eng.setHQ (hq && engOs == 1); lv.sub.setHQ (hq && engOs == 1);
+            lv.eng.render (type, p, c, f0, oL, oR, no);
             const float s1 = R.sub1lev.mod (md[LD_Sub1]);
             if (s1 > 0.0005f)
             {
-                lv.sub.render (type, p, c, f0 * std::exp2 (-(float) (R.sub1oct.geti() + 1)), sL, sR, n);
-                for (int k = 0; k < n; ++k) { eL[k] += sL[k] * s1; eR[k] += sR[k] * s1; }
+                lv.sub.render (type, p, c, f0 * std::exp2 (-(float) (R.sub1oct.geti() + 1)), sL, sR, no);
+                for (int k = 0; k < no; ++k) { oL[k] += sL[k] * s1; oR[k] += sR[k] * s1; }
             }
+            if (os > 1) lv.dec.process (oL, oR, eL, eR, n);
             const float s2 = R.sub2lev.mod (md[LD_Sub2]);
             if (s2 > 0.0005f)
             {
@@ -882,7 +908,8 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
             if (R.lpg.geti() == 1) cut = 20.f * std::pow (std::max (cut, 20.f) / 20.f, clampf (e.out, 0.f, 1.f));
             lv.filt.setup (R.ftype.geti(), R.fslope.geti(), cut, R.res.mod (md[LD_Res]));
 
-            const float lvl = dbToGain (R.level.mod (md[LD_Level])) * lv.driftL * v.vel;
+            const float cal = legacyLevels.load (std::memory_order_relaxed) ? 1.f : engineTrim (type);
+            const float lvl = dbToGain (R.level.mod (md[LD_Level])) * lv.driftL * v.vel * cal;
             const float lk = 1.f - std::exp (-1.f / (0.004f * s));
             const float vsAmt = clampf (R.vspread.get() + md[LD_VSpread] * 2.f, -1.f, 1.f);
             const float pos = -kVsSeq[v.vsIdx & 7] * vsAmt;
@@ -954,22 +981,22 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
         {
             float x[2] = { bl[k], br[k] };
             if (eq) { x[0] = B.eq.tick (x[0], 0); x[1] = B.eq.tick (x[1], 1); }
-            if (drv > 0.001f)
-            {
-                for (int c = 0; c < 2; ++c)
+            // Drive at 4x. The oversampler runs even with Drive at 0 so the lane's delay never changes.
+            for (int c = 0; c < 2; ++c)
+                x[c] = B.osDrive[c].process (x[c], [&] (float xs)
                 {
-                    const float in = x[c] * g; float y;
+                    if (drv <= 0.001f) return xs;
+                    const float in = xs * g; float y;
                     switch (fl)
                     {
                         case 0: y = fastTanh (in + drv * 0.15f) - fastTanh (drv * 0.15f); break;
                         case 1: y = clampf (in, -1.f, 1.f); break;
                         case 2: y = sinT (0.25f * in); break;
                         case 3: { const float t = fastTanh (in); y = t - 0.15f * drv * t * t * t; } break;
-                        default: { float u = in * 0.25f + 0.25f; u -= std::floor (u); y = 1.f - 4.f * std::fabs (u - 0.5f); } break;
+                        default: y = triFoldAdaa (in, B.foldX[c], B.foldF[c]); break;
                     }
-                    x[c] = (1.f - dm) * x[c] + dm * y * comp;
-                }
-            }
+                    return (1.f - dm) * xs + dm * y * comp;
+                });
             const float m = 0.5f * (x[0] + x[1]); float sd = 0.5f * (x[0] - x[1]) * width;
             if (monoF > 1.f) sd = B.monoHp.tick (sd, B.monoC);
             B.muteSm += (muteT - B.muteSm) * sk; B.powerSm += (powT - B.powerSm) * sk;
@@ -1120,6 +1147,7 @@ void CaosmoProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         apvts.replaceState (ValueTree::fromXml (*xml));
         ensureStateChildren(); syncShapesFromTree(); syncEqFromTree();
+        updateLevelMode();
     }
 }
 
@@ -1127,6 +1155,7 @@ void CaosmoProcessor::resetToInit()
 {
     apvts.replaceState (initState.createCopy());
     ensureStateChildren(); syncShapesFromTree(); syncEqFromTree();
+    updateLevelMode();
 }
 
 AudioProcessorEditor* CaosmoProcessor::createEditor() { return new CaosmoEditor (*this); }

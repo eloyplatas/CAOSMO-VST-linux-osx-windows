@@ -278,7 +278,7 @@ cmake --build build --config Release
 <tr>
 <td></td>
 <td>ENGINE HQ</td>
-<td>Sobremuestreo ×2 en los motores que lo usan (Lorenz Additive).</td>
+<td>Sobremuestreo ×2 (por debajo de 64 kHz) en los motores que lo necesitan: Logistic/Henon, Lorenz Additive, Wave Grains, Bowed String, Mackey-Glass, Ecosystems y Membrane. Con HQ, cada motor suena igual a 44,1, 48 o 96 kHz.</td>
 </tr>
 <tr>
 <td>Voices / Glide / Tuning</td>
@@ -3582,7 +3582,7 @@ cmake --build build --config Release
 <li><strong>Sub 1</strong> duplica el coste del motor de esa capa; <strong>Sub 2</strong> es gratis.</li>
 <li>Los moduladores <strong>Poly</strong> cuestan una instancia por voz.</li>
 <li>Baja <strong>Voices</strong> a lo que necesitas: 8 suele bastar para pads, 1–4 para bajos y leads.</li>
-<li>Apaga <strong>Engine HQ</strong> si no usas Lorenz Additive o si vas justo de CPU.</li>
+<li>Apaga <strong>Engine HQ</strong> si vas justo de CPU: duplica el coste de los siete motores sobremuestreados (el resto no cambia).</li>
 <li>Apaga con <strong>PWR</strong> las capas que no usas (Mute no ahorra CPU).</li>
 <li>Los visualizadores solo consumen CPU con la ventana abierta; ciérrala o páusalos en Settings.</li>
 <li>En el DAW, usa <em>render/freeze</em> de pista para mezclas grandes.</li>
@@ -4240,7 +4240,7 @@ cmake --build build --config Release
 <tr>
 <td></td>
 <td>ENGINE HQ</td>
-<td>×2 oversampling in the engines that use it (Lorenz Additive).</td>
+<td>×2 oversampling (below 64 kHz) in the engines that need it: Logistic/Henon, Lorenz Additive, Wave Grains, Bowed String, Mackey-Glass, Ecosystems and Membrane. With HQ every engine sounds the same at 44.1, 48 or 96 kHz.</td>
 </tr>
 <tr>
 <td>Voices / Glide / Tuning</td>
@@ -7544,7 +7544,7 @@ cmake --build build --config Release
 <li><strong>Sub 1</strong> doubles the cost of that lane's engine; <strong>Sub 2</strong> is free.</li>
 <li><strong>Poly</strong> modulators cost one instance per voice.</li>
 <li>Lower <strong>Voices</strong> to what you need: 8 is usually enough for pads, 1–4 for basses and leads.</li>
-<li>Switch <strong>Engine HQ</strong> off if you don't use Lorenz Additive or are short of CPU.</li>
+<li>Switch <strong>Engine HQ</strong> off if you are short of CPU: it doubles the cost of the seven oversampled engines (the rest are unaffected).</li>
 <li>Switch unused lanes off with <strong>PWR</strong> (Mute does not save CPU).</li>
 <li>Visualisers only use CPU while the window is open; close it or pause them in Settings.</li>
 <li>In the DAW, render or freeze tracks in large mixes.</li>

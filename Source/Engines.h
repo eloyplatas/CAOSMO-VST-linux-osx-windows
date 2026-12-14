@@ -208,7 +208,8 @@ struct EMaps
         const float morph = p[0], r = p[1], a = p[2], b = p[3], bright = p[4], drift = p[5];
         const int clock = c[0];
         // v0.5 note clocks: iterate at f0 * 2^Iter Oct (as SuperCollider's LogisticN/HenonN/L/C) instead of once per sample
-        const double inc = clock == 0 ? 1.0 : std::min (1.0, (double) f0 * std::exp2 ((double) p[6]) / sr);
+        // Per Sample iterates at 48 kHz whatever the engine rate (0.6), so it sounds the same with Engine HQ and at any sample rate
+        const double inc = clock == 0 ? std::min (1.0, 48000.0 / sr) : std::min (1.0, (double) f0 * std::exp2 ((double) p[6]) / sr);
         const float fc = 20000.f * std::pow (0.01f, bright);
         const float a1 = std::exp (-k2Pi * std::min (fc, sr * 0.45f) / sr);
         const float comp = std::min (6.f, std::sqrt (20000.f / fc));   // keep level when smoothing
@@ -286,34 +287,48 @@ struct EGray
         rng.seed (seed);
         for (int i = 0; i < N; ++i) { u[i] = 1.f; v[i] = 0.f; }
         for (int k = 0; k < 3; ++k) seedSpot ((int) (rng.next() * N));
-        bp.reset(); dph = rng.next();
+        bp.reset(); dph = rng.next(); stepAcc = 0; oPrev = oCur = 0;
+    }
+    // The reaction-diffusion ring steps 48000 times a second whatever the engine rate (0.6): its pace and
+    // its crackle no longer change with the sample rate or Engine HQ. Output is interpolated between steps.
+    double stepAcc = 0; float oPrev = 0, oCur = 0;
+    inline float step (float Fe, float Ke, float drift)
+    {
+        const float Du = 0.32f, Dv = 0.16f, s = 2.f;
+        float sumV = 0, o = 0;
+        for (int i = 0; i < N; ++i)
+        {
+            const int im = (i + N - 1) % N, ip = (i + 1) % N;
+            const float lu = u[im] + u[ip] - 2.f * u[i], lv = v[im] + v[ip] - 2.f * v[i];
+            const float uvv = u[i] * v[i] * v[i];
+            nu[i] = clampf (u[i] + Du * lu + s * (-uvv + Fe * (1.f - u[i])), 0.f, 1.5f);
+            nv[i] = clampf (v[i] + Dv * lv + s * (uvv - (Fe + Ke) * v[i]), 0.f, 1.5f);
+        }
+        for (int i = 0; i < N; ++i)
+        {
+            const float dv = nv[i] - v[i];
+            u[i] = nu[i]; v[i] = nv[i]; sumV += v[i];
+            o += v[i] * wA[i] + dv * wB[i] * 40.f;
+        }
+        if (sumV < 0.05f && drift > 0.f && rng.next() < drift * 0.02f) seedSpot ((int) (rng.next() * N));
+        return o * 0.9f;
     }
     void render (const float* p, const int*, float f0, float* L, float* R, int n)
     {
         const float F = p[0], K = p[1], drift = p[2], bpf = p[3], Q = p[4];
-        const float Du = 0.32f, Dv = 0.16f, s = 2.f;
         bpc = svfMake (2, f0, sr, Q);
+        const double stepInc = 48000.0 / sr;
         for (int k = 0; k < n; ++k)
         {
             dph += 0.21f / sr; if (dph >= 1.f) dph -= 1.f;
-            const float Fe = F * (1.f + drift * 0.18f * sinT (dph)), Ke = K * (1.f + drift * 0.05f * sinT (dph * 1.37f + 0.3f));
-            float sumV = 0, o = 0;
-            for (int i = 0; i < N; ++i)
+            stepAcc += stepInc;
+            while (stepAcc >= 1.0)
             {
-                const int im = (i + N - 1) % N, ip = (i + 1) % N;
-                const float lu = u[im] + u[ip] - 2.f * u[i], lv = v[im] + v[ip] - 2.f * v[i];
-                const float uvv = u[i] * v[i] * v[i];
-                nu[i] = clampf (u[i] + Du * lu + s * (-uvv + Fe * (1.f - u[i])), 0.f, 1.5f);
-                nv[i] = clampf (v[i] + Dv * lv + s * (uvv - (Fe + Ke) * v[i]), 0.f, 1.5f);
+                stepAcc -= 1.0;
+                const float Fe = F * (1.f + drift * 0.18f * sinT (dph)), Ke = K * (1.f + drift * 0.05f * sinT (dph * 1.37f + 0.3f));
+                oPrev = oCur; oCur = step (Fe, Ke, drift);
             }
-            for (int i = 0; i < N; ++i)
-            {
-                const float dv = nv[i] - v[i];
-                u[i] = nu[i]; v[i] = nv[i]; sumV += v[i];
-                o += v[i] * wA[i] + dv * wB[i] * 40.f;
-            }
-            if (sumV < 0.05f && drift > 0.f && rng.next() < drift * 0.02f) seedSpot ((int) (rng.next() * N));
-            o *= 0.9f;
+            const float o = oPrev + (oCur - oPrev) * (float) stepAcc;
             const float b = bp.tick (o, bpc) * (1.f + std::sqrt (Q) * 0.6f);
             const float out = (1.f - bpf) * o + bpf * b;
             L[k] = R[k] = fastTanh (out * 0.9f);
@@ -563,7 +578,9 @@ struct EBowed
         const float slope = 4.f - 3.4f * press;
         const float force = clampf ((press - 0.05f) / 0.1f, 0.f, 1.f);
         const float lossG = 0.995f - loss * 0.1f;
-        const float pole = 0.85f - 0.45f * bright;
+        // loop low-pass and rasp noise are voiced at 48 kHz: keep their cutoff and noise density at any engine rate (0.6)
+        const float pole = std::pow (0.85f - 0.45f * bright, 48000.f / sr);
+        const float raspG = std::sqrt (48000.f / sr);
         const float apA = -stiff * 0.75f;
         const float comp = pole / (1.f - pole) + (1.f - apA) / (1.f + apA) - 0.1f;
         const float beta = 0.04f + pos * 0.46f;
@@ -583,7 +600,7 @@ struct EBowed
             float o[2];
             for (int c = 0; c < 2; ++c)
             {
-                const float rn = rasp * 0.4f * rng.bi() * bowV;
+                const float rn = rasp * 0.4f * raspG * rng.bi() * bowV;
                 const float x = s[c].tick (bowV, slope, force, rn, nD[c], bD[c], lossG, pole, apA);
                 float bsum = 0; for (int i = 0; i < 3; ++i) bsum += body[c][i].tick (x, bc[i]);
                 o[c] = ((1.f - bodyAmt) * x + bodyAmt * bsum * 0.9f) * 1.6f;
@@ -694,17 +711,37 @@ struct ECircle
 };
 
 //==============================================================================
+// Output trim per engine (dB), so every engine at its default settings sits near the same level.
+// Target -15 dB: loudest 400 ms of one note at 220 Hz, Engine HQ on (tests: CaosmoTest levels).
+// Not applied to sessions / user presets saved before 0.6 (CaosmoProcessor::legacyLevels).
+inline float engineTrim (int type)
+{
+    static constexpr float dB[18] = { 0.f,
+        -2.0f, +1.5f, -2.5f, -4.0f, +2.0f, -4.5f, -0.5f, +0.5f, -3.0f, -0.5f, +2.5f, -6.0f, +2.0f, -1.0f, -2.5f, +1.0f, +3.0f };
+    static const auto g = [] { std::array<float, 18> r {}; for (int i = 0; i < 18; ++i) r[(size_t) i] = std::pow (10.f, dB[i] / 20.f); return r; }();
+    return type > 0 && type < 18 ? g[(size_t) type] : 1.f;
+}
+
+// Engines that alias or depend on the sample rate run oversampled under Engine HQ. The others measured
+// the same at 44.1 / 48 / 96 kHz without it (CaosmoTest srcheck, "HQ off" column) and stay at the host rate.
+inline bool engineNeedsOs (int type)
+{
+    switch (type) { case 5: case 8: case 9: case 10: case 11: case 15: case 17: return true; default: return false; }
+}
+
 struct EngineBank
 {
     EKuramoto kur; EDuffing duf; ESprott spr; ELorRos lr; EMaps maps; EChua chua; EGray gray; ESpectral spec; EWaveGrain wg; EBowed bow; EMackey mg; ECircle cm;
     EGendy gen; EMapZoo mz; EEco eco; ENoise nz; EMembrane mb;
     bool started[18] = {};
     void setHQ (bool on) { spec.hq = on; }
-    void prepare (float sr)
+    // os: Engine HQ factor, applied to the engines in engineNeedsOs()
+    void prepare (float sr, int os = 1)
     {
-        kur.prepare (sr); duf.prepare (sr); spr.prepare (sr); lr.prepare (sr); maps.prepare (sr); chua.prepare (sr);
-        gray.prepare (sr); spec.prepare (sr); wg.prepare (sr); bow.prepare (sr); mg.prepare (sr); cm.prepare (sr);
-        gen.prepare (sr); mz.prepare (sr); eco.prepare (sr); nz.prepare (sr); mb.prepare (sr);
+        auto r = [&] (int t) { return engineNeedsOs (t) ? sr * (float) os : sr; };
+        kur.prepare (r (1)); duf.prepare (r (2)); spr.prepare (r (3)); lr.prepare (r (4)); maps.prepare (r (5)); chua.prepare (r (6));
+        gray.prepare (r (7)); spec.prepare (r (8)); wg.prepare (r (9)); bow.prepare (r (10)); mg.prepare (r (11)); cm.prepare (r (12));
+        gen.prepare (r (13)); mz.prepare (r (14)); eco.prepare (r (15)); nz.prepare (r (16)); mb.prepare (r (17));
         for (auto& b : started) b = false;
     }
     // freeMode: engines with a NOTE menu set to "Free" keep their state across notes

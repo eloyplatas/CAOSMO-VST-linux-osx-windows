@@ -280,4 +280,115 @@ struct VoiceFilter
     }
 };
 
+//==============================================================================
+// Half-band FIR (Kaiser-windowed sinc). T = 4M - 1 taps: besides the centre tap (0.5),
+// only taps at odd distance from the centre are non-zero, so each output costs (T + 1) / 4 MACs.
+// T = 47 / beta 7: ~70 dB stopband, transition 0.21..0.29 of the oversampled rate.
+// T = 19 / beta 7: for the second 2x stage, where the content already sits below 0.125.
+template <int T>
+struct HalfBand
+{
+    static_assert ((T + 1) % 4 == 0, "half-band length must be 4M - 1");
+    static constexpr int C = T / 2, K = (T + 1) / 4;          // centre index, non-zero side taps
+    static constexpr size_t KS = (size_t) K;
+    static const std::array<float, KS>& taps()                 // taps[i] = h[C + (2i + 1)] (symmetric)
+    {
+        static const std::array<float, KS> t = []
+        {
+            auto bessel0 = [] (double x) { double s = 1, term = 1; for (int k = 1; k < 32; ++k) { term *= (x / (2.0 * k)) * (x / (2.0 * k)); s += term; } return s; };
+            const double beta = 7.0, pi = 3.14159265358979323846;
+            std::array<float, KS> r {};
+            for (int i = 0; i < K; ++i)
+            {
+                const int m = 2 * i + 1;
+                const double sinc = std::sin (pi * 0.5 * m) / (pi * m);
+                const double a = (double) m / (double) C;
+                const double w = bessel0 (beta * std::sqrt (std::max (0.0, 1.0 - a * a))) / bessel0 (beta);
+                r[(size_t) i] = (float) (sinc * w);
+            }
+            double side = 0; for (float v : r) side += 2.0 * v;  // side taps must add up to 0.5: DC gain exactly 1
+            for (auto& v : r) v = (float) (v * 0.5 / side);
+            return r;
+        }();
+        return t;
+    }
+    // history: last T inputs, oldest first, kept contiguous with a mirrored ring
+    float ring[2 * (size_t) T] {}; int pos = 0;
+    void reset() { std::fill (std::begin (ring), std::end (ring), 0.f); pos = 0; }
+    inline void push (float x) { ring[pos] = ring[pos + T] = x; if (++pos == T) pos = 0; }
+    inline float out() const
+    {
+        const float* w = ring + pos;                             // w[0] oldest ... w[T - 1] newest
+        const auto& t = taps();
+        float acc = 0.5f * w[C];
+        for (int i = 0; i < K; ++i) acc += t[(size_t) i] * (w[C - (2 * i + 1)] + w[C + (2 * i + 1)]);
+        return acc;
+    }
+};
+
+// 2:1 decimator for oversampled engines (stereo; mono chunks run the filter once)
+struct EngineDecimator
+{
+    HalfBand<47> l, r;
+    void reset() { l.reset(); r.reset(); }
+    void process (const float* inL, const float* inR, float* outL, float* outR, int nOut)
+    {
+        const bool mono = std::equal (inL, inL + 2 * nOut, inR);   // most engines are mono
+        for (int k = 0; k < nOut; ++k)
+        {
+            l.push (inL[2 * k]); l.push (inL[2 * k + 1]);
+            r.push (inR[2 * k]); r.push (inR[2 * k + 1]);
+            outL[k] = l.out();
+            outR[k] = mono ? outL[k] : r.out();
+        }
+    }
+};
+
+// Triangle wavefolder used by the lane Drive, its antiderivative and a first-order ADAA step
+// (Parker, Zavalishin, Le Bivic 2016). t(x) has period 4 and slope +-1.
+inline float triFold (float x) { float u = x * 0.25f + 0.25f; u -= std::floor (u); return 1.f - 4.f * std::fabs (u - 0.5f); }
+inline float triFoldInt (float x)
+{
+    float u = x * 0.25f + 0.25f; u -= std::floor (u);
+    const float s = u <= 0.5f ? 0.5f * u - 0.5f * u * u : 0.125f + 0.5f * (u - 0.5f) * (u - 0.5f);
+    return 4.f * (u - 4.f * s);
+}
+inline float triFoldAdaa (float x, float& x1, float& F1)
+{
+    const float F = triFoldInt (x), d = x - x1;
+    const float y = std::fabs (d) > 1e-3f ? (F - F1) / d : triFold (0.5f * (x + x1));
+    x1 = x; F1 = F; return y;
+}
+
+// 4x oversampler (two cascaded half-band stages) around a memoryless shaper. Linear phase;
+// the delay is constant, so it runs whether or not the shaper is active.
+struct Oversampler4
+{
+    HalfBand<47> upA, dnA; HalfBand<19> upB, dnB;
+    void reset() { upA.reset(); dnA.reset(); upB.reset(); dnB.reset(); }
+    // up A 11.5 + down A 11 + (up B 2.25 + down B 2) at 4x/2x, in input samples: decimators emit on the
+    // second sample of each pair, half a high-rate sample earlier than the centre. Measured: 26.75.
+    static constexpr float latency() { return 26.75f; }
+    template <typename F>
+    inline float process (float x, F&& shaper)
+    {
+        float y2[2];
+        for (int a = 0; a < 2; ++a)
+        {
+            upA.push (a == 0 ? x : 0.f);
+            const float u = 2.f * upA.out();                     // zero-stuffed: gain 2
+            float y4[2];
+            for (int b = 0; b < 2; ++b)
+            {
+                upB.push (b == 0 ? u : 0.f);
+                y4[b] = shaper (2.f * upB.out());
+            }
+            dnB.push (y4[0]); dnB.push (y4[1]);
+            y2[a] = dnB.out();
+        }
+        dnA.push (y2[0]); dnA.push (y2[1]);
+        return dnA.out();
+    }
+};
+
 } // namespace cz

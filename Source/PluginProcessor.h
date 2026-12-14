@@ -53,6 +53,7 @@ struct LaneVoice
     bool active = false; int type = 0;
     EngineBank eng, sub;
     VoiceFilter filt; Env env; DCBlock dcL, dcR;
+    EngineDecimator dec;              // Engine HQ: engines run at 2x, decimated here
     float driftP = 0, driftF = 0, driftL = 1.f, envOut = 0, sub2ph = 0, sub2phR = 0;
     float levelSm = 1.f;
 };
@@ -74,6 +75,8 @@ struct Voice
 struct LaneBus
 {
     EqBank eq; SVF monoHp; SVFCoefs monoC; float monoCache = -1.f; float muteSm = 1.f, powerSm = 1.f;
+    Oversampler4 osDrive[2];          // lane Drive runs at 4x (constant latency, always on)
+    float foldX[2] = {}, foldF[2] = {};   // Wavefolder ADAA state
 };
 
 struct ScopeRing
@@ -225,6 +228,14 @@ private:
     Voice* newest[kNumLanes] = {};
     std::vector<float> laneL[kNumLanes], laneR[kNumLanes], sendL[kNumBuses], sendR[kNumBuses], scBufL, scBufR;
     float scratch[8][kBlock * 2] = {};
+    // Engine HQ: engines run at engOs x the host rate (2x below 64 kHz), so their sound and their
+    // aliasing no longer depend on the project's sample rate. Changing HQ re-prepares them off the audio thread.
+    int engOs = 1; std::atomic<bool> hqPending { false };
+    void prepareEngines();
+    // Engine level calibration (0.6). Sessions and user presets saved before it have no "levelCal"
+    // property and keep the old levels.
+    std::atomic<bool> legacyLevels { false };
+    void updateLevelMode() { legacyLevels.store (! apvts.state.hasProperty ("levelCal")); }
     bool limWasOn = false; float busTail[kNumBuses] = {};
     juce::ValueTree initState;
 

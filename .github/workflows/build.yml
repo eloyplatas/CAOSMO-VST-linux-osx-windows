@@ -12,7 +12,7 @@ permissions:
 
 env:
   JUCE_TAG: 8.0.4
-  VERSION: "0.5"
+  VERSION: "0.6"
 
 jobs:
   build:
@@ -59,6 +59,17 @@ jobs:
       - name: Compilar
         shell: bash
         run: cmake --build build --config Release --parallel 4
+
+      - name: Pruebas de audio (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          T=build/CaosmoTest_artefacts/Release/CaosmoTest
+          $T levels       # cada motor a -15 dB +-1,5 con sus ajustes por defecto
+          $T srcheck      # Engine HQ: el mismo espectro a 44,1 / 48 / 96 kHz (< 2 dB)
+          $T drivealias   # Drive del carril sin aliasing (< -35 dB fuera de armonicos)
+          $T legacy       # las sesiones anteriores a 0.6 conservan sus niveles
+          $T loadpresets
 
       - name: Firma ad hoc (macOS)
         if: runner.os == 'macOS'
