@@ -77,7 +77,7 @@ struct EGendy
     void render (const float* p, const int* c, float f0, float* L, float* R, int n)
     {
         const float ascale = p[0], dscale = p[1], apar = p[2], dpar = p[3], spread = p[4], st = p[6];
-        const int num = (int) std::lround (clampf (p[5], 2.f, (float) N));
+        const int num = roundI (clampf (p[5], 2.f, (float) N));
         const int ad = c[0], dd = c[1]; const bool cubic = c[2] == 1;
         const float sinInc = (0.05f + 8.f * apar * apar) / sr;   // the "Sinus" distribution samples a slow internal sine
         const float a2 = 1.f - 0.5f * st, b2 = 0.5f * st;
@@ -370,22 +370,45 @@ struct EMembrane
     void render (const float* p, const int* c, float f0, float* L, float* R, int n)
     {
         const float g = p[0], loss = p[1], height = p[2], scatter = p[3], decay = p[4], strikeP = p[5], tension = p[6];
-        const int nm = (int) std::lround (clampf (p[7], 2.f, (float) M)); const int body = c[0];
+        const int nm = roundI (clampf (p[7], 2.f, (float) M)); const int body = c[0];
         const float* r = ratios (body);
-        float cw[M], sw[M], gk[M], wk[M], pl[M], pr[M]; float wsum = 0;
-        for (int i = 0; i < M; ++i)
+        // Mode coefficients in two levels, rebuilt only when their inputs change (same expressions: bit-exact).
+        // Body / tension / decay / strike: 48 pow + exp. The note: 32 sin/cos (pitch drift or glide only redo these).
+        if (tension != cTension || decay != cDecay || strikeP != cStrike || body != cBody || sr != cSr)
         {
-            const float ratio = std::pow (r[i], 1.f + 0.35f * tension), f = f0 * ratio;
-            const bool ok = i < nm && f < std::min (sr * 0.45f, 21000.f);   // audible modes only: same strike balance at any engine rate (0.6)
-            const float w = k2Pi * f / sr; cw[i] = std::cos (w); sw[i] = std::sin (w);
-            const float tau = decay / (1.f + 0.5f * (ratio - 1.f));
-            gk[i] = ok ? std::exp (-1.f / (std::max (tau, 0.005f) * sr)) : 0.f;
-            wk[i] = ok ? std::pow (ratio, -1.6f + 2.4f * strikeP) : 0.f; wsum += wk[i];
-            const float pan = (i % 2 ? 0.35f : -0.35f) * std::min (1.f, (float) i / 3.f);
-            pl[i] = 1.f - std::max (0.f, pan); pr[i] = 1.f + std::min (0.f, pan);
+            cTension = tension; cDecay = decay; cStrike = strikeP; cBody = body; cSr = sr; cf0 = -1.f;
+            for (int i = 0; i < M; ++i)
+            {
+                const float ratio = std::pow (r[i], 1.f + 0.35f * tension);
+                ratioC[i] = ratio;
+                const float tau = decay / (1.f + 0.5f * (ratio - 1.f));
+                gkRaw[i] = std::exp (-1.f / (std::max (tau, 0.005f) * sr));
+                wkRaw[i] = std::pow (ratio, -1.6f + 2.4f * strikeP);
+                const float pan = (i % 2 ? 0.35f : -0.35f) * std::min (1.f, (float) i / 3.f);
+                pl[i] = 1.f - std::max (0.f, pan); pr[i] = 1.f + std::min (0.f, pan);
+            }
         }
-        for (int i = 0; i < M; ++i) wk[i] /= std::max (wsum, 1e-3f);
+        if (f0 != cf0 || nm != cNm)
+        {
+            cf0 = f0; cNm = nm;
+            float wsum = 0;
+            for (int i = 0; i < M; ++i)
+            {
+                const float f = f0 * ratioC[i];
+                const bool ok = i < nm && f < std::min (sr * 0.45f, 21000.f);   // audible modes only: same strike balance at any engine rate (0.6)
+                const float w = k2Pi * f / sr; cw[i] = std::cos (w); sw[i] = std::sin (w);
+                gk[i] = ok ? gkRaw[i] : 0.f;
+                wk[i] = ok ? wkRaw[i] : 0.f; wsum += wk[i];
+            }
+            for (int i = 0; i < M; ++i) wk[i] /= std::max (wsum, 1e-3f);
+        }
         const float noiseG = std::sqrt (48000.f / sr);   // strike noise: same density at any engine rate
+        renderModes (g, loss, height, scatter, strikeP, noiseG, L, R, n);
+    }
+    float cw[M] {}, sw[M] {}, gk[M] {}, wk[M] {}, pl[M] {}, pr[M] {}, ratioC[M] {}, gkRaw[M] {}, wkRaw[M] {};
+    float cf0 = -1.f, cTension = -1.f, cDecay = -1.f, cStrike = -1.f, cSr = -1.f; int cNm = -1, cBody = -1;
+    void renderModes (float g, float loss, float height, float scatter, float strikeP, float noiseG, float* L, float* R, int n)
+    {
         if (pendingStrike)
         {
             pendingStrike = false;

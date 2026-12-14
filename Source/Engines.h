@@ -26,7 +26,7 @@ struct EKuramoto
     void render (const float* p, const int* c, float f0, float* L, float* R, int n)
     {
         const float K = p[0], spread = p[1];
-        const int nOsc = (int) std::lround (clampf (p[2], 3.f, 12.f));
+        const int nOsc = roundI (clampf (p[2], 3.f, 12.f));
         const int outM = c[0], rm = c[1];
         float ratio[N]; float sum = 0;
         for (int i = 0; i < N; ++i)
@@ -51,10 +51,14 @@ struct EKuramoto
         const float gc = 1.f - msCoef (20.f, sr);
         for (int k = 0; k < n; ++k)
         {
+            // Oscillators past N Osc whose gain has reached exactly 0 add nothing to the sums: they are skipped
+            // (bit-exact output; their phase just waits until N Osc brings them back)
+            int nAct = nOsc;
+            for (int i = nOsc; i < N; ++i) if (g[i] != 0.f) nAct = i + 1;
             float rc = 0, rs = 0, G = 0;
-            for (int i = 0; i < N; ++i) { g[i] += ((i < nOsc ? 1.f : 0.f) - g[i]) * gc; rc += g[i] * c_[i]; rs += g[i] * s_[i]; G += g[i]; }
+            for (int i = 0; i < nAct; ++i) { g[i] += ((i < nOsc ? 1.f : 0.f) - g[i]) * gc; rc += g[i] * c_[i]; rs += g[i] * s_[i]; G += g[i]; }
             const float inv = 1.f / std::max (G, 1e-3f); rc *= inv; rs *= inv;
-            for (int i = 0; i < N; ++i)
+            for (int i = 0; i < nAct; ++i)
             {
                 float d = clampf (w[i] + Keff * (rs * c_[i] - rc * s_[i]), -1.4f, 1.4f);
                 float d2 = d * d;
@@ -129,7 +133,14 @@ struct ESprott
         const float cn = clampf ((chaos - 0.1f) / 2.9f, 0.f, 1.f), dn = clampf ((damp - 0.1f) / 2.9f, 0.f, 1.f);
         const float a = clampf (std::max (0.98f - 0.5f * std::sqrt (cn) + 0.12f * (dn - 0.31f), 0.565f + 0.33f * fb), 0.565f, 0.98f);
         const float h = std::min (k2Pi * f0 * omega * Cal::sprottRate / sr, 0.5f);
-        auto dz = [&] (float X, float Y, float Z) { return -a * Z - Y + (std::fabs (X) - 1.f) + fb * 0.35f * std::sin (X * 1.7f); };
+        // FB = 0 (the default) needs no sine: fb * 0.35 * sin(...) is exactly 0, so skipping it is bit-exact
+        if (fb <= 0.f) renderLoop<false> (a, h, fb, outM, L, R, n);
+        else           renderLoop<true>  (a, h, fb, outM, L, R, n);
+    }
+    template <bool useFb>
+    void renderLoop (float a, float h, float fb, int outM, float* L, float* R, int n)
+    {
+        auto dz = [&] (float X, float Y, float Z) { return -a * Z - Y + (std::fabs (X) - 1.f) + (useFb ? fb * 0.35f * std::sin (X * 1.7f) : 0.f); };
         for (int k = 0; k < n; ++k)
         {
             const float k1x = y, k1y = z, k1z = dz (x, y, z);
@@ -296,20 +307,30 @@ struct EGray
     {
         const float Du = 0.32f, Dv = 0.16f, s = 2.f;
         float sumV = 0, o = 0;
+        // Ring with the wrap-around neighbours copied to both ends, so the cell update is a straight loop the
+        // compiler vectorises (same arithmetic, same order: bit-exact with the % N version)
+        float U[N + 2], V[N + 2];
+        U[0] = u[N - 1]; V[0] = v[N - 1]; U[N + 1] = u[0]; V[N + 1] = v[0];
+        for (int i = 0; i < N; ++i) { U[i + 1] = u[i]; V[i + 1] = v[i]; }
+        const float FK = Fe + Ke;
         for (int i = 0; i < N; ++i)
         {
-            const int im = (i + N - 1) % N, ip = (i + 1) % N;
-            const float lu = u[im] + u[ip] - 2.f * u[i], lv = v[im] + v[ip] - 2.f * v[i];
-            const float uvv = u[i] * v[i] * v[i];
-            nu[i] = clampf (u[i] + Du * lu + s * (-uvv + Fe * (1.f - u[i])), 0.f, 1.5f);
-            nv[i] = clampf (v[i] + Dv * lv + s * (uvv - (Fe + Ke) * v[i]), 0.f, 1.5f);
+            const float uc = U[i + 1], vc = V[i + 1];
+            const float lu = U[i] + U[i + 2] - 2.f * uc, lv = V[i] + V[i + 2] - 2.f * vc;
+            const float uvv = uc * vc * vc;
+            const float a = uc + Du * lu + s * (-uvv + Fe * (1.f - uc));
+            const float b = vc + Dv * lv + s * (uvv - FK * vc);
+            nu[i] = std::min (std::max (a, 0.f), 1.5f);
+            nv[i] = std::min (std::max (b, 0.f), 1.5f);
         }
-        for (int i = 0; i < N; ++i)
+        float t[N];
+        for (int i = 0; i < N; ++i)                 // element-wise: vectorised
         {
             const float dv = nv[i] - v[i];
-            u[i] = nu[i]; v[i] = nv[i]; sumV += v[i];
-            o += v[i] * wA[i] + dv * wB[i] * 40.f;
+            t[i] = nv[i] * wA[i] + dv * wB[i] * 40.f;
+            u[i] = nu[i]; v[i] = nv[i];
         }
+        for (int i = 0; i < N; ++i) { sumV += v[i]; o += t[i]; }   // sums kept in order: bit-exact
         if (sumV < 0.05f && drift > 0.f && rng.next() < drift * 0.02f) seedSpot ((int) (rng.next() * N));
         return o * 0.9f;
     }
@@ -371,6 +392,12 @@ struct ESpectral
             L[k] = R[k] = o;
         }
     }
+    float cw[N] {}, sw[N] {}, cF0 = -1.f, cSr = -1.f;
+    static const std::array<float, N>& rollT()     // 1 / (i+1)^0.85, the same expression as before, computed once
+    {
+        static const std::array<float, N> t = [] { std::array<float, N> r {}; for (int i = 0; i < N; ++i) r[(size_t) i] = 1.f / std::pow ((float) (i + 1), 0.85f); return r; }();
+        return t;
+    }
     void core (const float* p, const int*, float f0, float* L, int n, float sr)
     {
         const float chaos = p[0], dens = p[1], smooth = p[2], drive = p[3];
@@ -384,7 +411,7 @@ struct ESpectral
         float norm = 0;
         for (int i = 0; i < N; ++i)
         {
-            const float roll = 1.f / std::pow ((float) (i + 1), 0.85f);
+            const float roll = rollT()[(size_t) i];
             float a = 0.5f + 0.5f * std::sin (3.1f * X * (float) (i % 7 + 1) * 0.5f + 2.3f * Y * (float) (i % 5 + 1) * 0.5f + 1.7f * Z * (float) ((i * 3) % 4 + 1) * 0.5f + (float) i * 1.3f);
             float dmul = clampf (dens - (float) i, 0.f, 1.f);
             if ((float) (i + 1) * f0 > sr * 0.45f) dmul = 0;
@@ -394,8 +421,11 @@ struct ESpectral
         const float sk = 1.f - std::exp (-(float) n / (sr * (0.002f + smooth * smooth * 0.6f)));
         float inc[N], nAmp[N];
         for (int i = 0; i < N; ++i) { nAmp[i] = amp[i] + (tgt[i] - amp[i]) * sk; inc[i] = (nAmp[i] - amp[i]) / (float) n; }
-        float cw[N], sw[N];
-        for (int i = 0; i < N; ++i) { const float w = k2Pi * f0 * (float) (i + 1) / sr; cw[i] = std::cos (w); sw[i] = std::sin (w); }
+        if (f0 != cF0 || sr != cSr)
+        {   // partial rotations: rebuilt only when the note or the rate changes (same values: bit-exact)
+            cF0 = f0; cSr = sr;
+            for (int i = 0; i < N; ++i) { const float w = k2Pi * f0 * (float) (i + 1) / sr; cw[i] = std::cos (w); sw[i] = std::sin (w); }
+        }
         const float g = 2.2f / std::max (norm, 0.5f), dg = std::max (drive * 2.f, 0.05f), dn = 1.f / fastTanh (dg);
         for (int k = 0; k < n; ++k)
         {
@@ -434,16 +464,20 @@ struct EWaveGrain
         if (t > 1.f - dt) { t = (t - 1.f) / dt; return t * t + t + t + 1.f; }
         return 0.f;
     }
-    static inline float wave (float p, float dt, float x, float y, float pw, float fold)
+    // corner weights of the 2-D table, as the products the old per-sample expression formed first
+    struct Mix { float w00, w10, w01, w11; };
+    static inline Mix mixOf (float x, float y) { return { (1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y }; }
+    // dt arrives already clamped to [1e-5, 0.45]
+    static inline float wave (float p, float dt, const Mix& w, float pw, float fold)
     {
-        p -= std::floor (p);
-        dt = clampf (dt, 1e-5f, 0.45f);
+        p -= floorF (p);
         const float sn = sinT (p);
         const float tri = 1.f - 4.f * std::fabs (p - 0.5f);
-        const float saw = 2.f * p - 1.f - blep (p, dt);
-        float q = p - pw; q -= std::floor (q);
-        const float sq = (p < pw ? 1.f : -1.f) + blep (p, dt) - blep (q, dt);
-        float m = (1 - x) * (1 - y) * sn + x * (1 - y) * tri + (1 - x) * y * saw + x * y * sq;
+        const float bp = blep (p, dt);
+        const float saw = 2.f * p - 1.f - bp;
+        float q = p - pw; q -= floorF (q);
+        const float sq = (p < pw ? 1.f : -1.f) + bp - blep (q, dt);
+        float m = w.w00 * sn + w.w10 * tri + w.w01 * saw + w.w11 * sq;
         if (fold > 0.001f) m = (1.f - fold) * m + fold * sinT (0.25f * m * (1.f + 6.f * fold));
         return m;
     }
@@ -482,7 +516,7 @@ struct EWaveGrain
     {
         const float X = p[0], Y = p[1], pw = p[2], fold = p[3], sizeMs = p[4], ratio = p[5], crate = p[6];
         const float amX = p[7], amY = p[8], amF = p[9], tau = p[10];
-        const int count = (int) std::lround (clampf (p[11], 1.f, 16.f));
+        const int count = roundI (clampf (p[11], 1.f, 16.f));
         const float shape = p[12], scatter = p[13], jitter = p[14], spray = p[15], fb = p[16];
         const int ctype = c[0], gmode = c[1]; const bool rev = c[2] == 1;
 
@@ -498,6 +532,10 @@ struct EWaveGrain
         const float fAmt = std::min (1.f, std::fabs (std::log2 (ratio)) * 3.f);
         const float norm = 0.85f / std::sqrt ((float) count);
 
+        // per-chunk constants (were recomputed per grain and per sample)
+        const Mix cMix = mixOf (cX, cY);
+        Mix gMix[G]; float gDt[G];
+        for (int i = 0; i < G; ++i) { gMix[i] = gmode == 0 ? mixOf (g[i].x, g[i].y) : cMix; gDt[i] = clampf (std::fabs (g[i].inc * ratio), 1e-5f, 0.45f); }
         for (int k = 0; k < n; ++k)
         {
             spawnAcc += 1.f;
@@ -513,6 +551,7 @@ struct EWaveGrain
                 const float pan = clampf (spray * rng.bi(), -1.f, 1.f);
                 q.gl = std::sqrt (0.5f * (1.f - pan)) * 1.41421f; q.gr = std::sqrt (0.5f * (1.f + pan)) * 1.41421f;
                 q.x = cX; q.y = cY; q.fold = cF;
+                gMix[slot] = gmode == 0 ? mixOf (cX, cY) : cMix; gDt[slot] = clampf (std::fabs (q.inc * ratio), 1e-5f, 0.45f);
             }
             float oL = 0, oR = 0;
             for (int i = 0; i < G; ++i)
@@ -522,11 +561,11 @@ struct EWaveGrain
                 const float t = q.age / q.len;
                 const float sw = sinT (0.5f * t);
                 const float w = (1.f - shape) * sw * sw + shape * std::min (1.f, sw * 3.f);
-                const float gx = gmode == 0 ? q.x : cX, gy = gmode == 0 ? q.y : cY, gf = gmode == 0 ? q.fold : cF;
+                const float gf = gmode == 0 ? q.fold : cF;
                 q.mph += std::fabs (q.inc);
                 if (q.mph >= 1.f) { q.mph -= 1.f; if (fAmt > 0.f) q.ph = 0.f; }
                 q.ph += q.inc * ratio + fb * 0.04f * prevOut;
-                float v = wave (q.ph, std::fabs (q.inc * ratio), gx, gy, pw, gf);
+                float v = wave (q.ph, gDt[i], gMix[i], pw, gf);
                 if (fAmt > 0.f) v *= (1.f - fAmt) + fAmt * sinT (0.5f * q.mph);
                 v *= w;
                 oL += v * q.gl; oR += v * q.gr;

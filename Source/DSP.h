@@ -16,6 +16,22 @@ inline float fastTanh (float x) { x = clampf (x, -3.f, 3.f); const float x2 = x 
 inline float dbToGain (float db) { return db <= -59.9f ? 0.f : std::pow (10.f, db * 0.05f); }
 inline float msCoef (float ms, float sr) { return ms <= 0.0001f ? 0.f : std::exp (-1.f / (ms * 0.001f * sr)); }
 inline bool finiteF (float x) { return std::isfinite (x); }
+// floor for phases: without SSE4.1 std::floor expands to a long sequence; this gives the same value for |x| < 2^31
+// (only the sign of a zero result can differ, which no caller can see) and falls back to std::floor elsewhere
+// (int) std::lround (x) without the libm call (glibc does not inline it): identical for |x| < 2^31
+inline int roundI (float x)
+{
+    if (! (std::fabs (x) < 2147483648.f)) return (int) std::lround (x);
+    const int t = (int) x;                     // truncation
+    const float d = x - (float) t;             // exact: the fraction of x
+    return t + (d >= 0.5f ? 1 : (d <= -0.5f ? -1 : 0));
+}
+inline float floorF (float x)
+{
+    if (! (std::fabs (x) < 2147483648.f)) return std::floor (x);
+    const float t = (float) (int) x;
+    return t > x ? t - 1.f : t;
+}
 
 inline uint32_t hash32 (uint32_t x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
 inline float hashF (uint32_t x) { return (float) (hash32 (x) >> 8) * (1.f / 16777216.f); }
@@ -35,12 +51,16 @@ struct SineTable
     static constexpr int N = 4096;
     float t[N + 1];
     SineTable() { for (int i = 0; i <= N; ++i) t[i] = std::sin (k2Pi * (float) i / (float) N); }
-    static const SineTable& get() { static SineTable s; return s; }
+    static const SineTable& get();
 };
+// built when the plugin is loaded: sinT() no longer checks a function-local static guard on every call
+// (nothing calls sinT() during static initialisation)
+inline const SineTable kSineTable;
+inline const SineTable& SineTable::get() { return kSineTable; }
 inline float sinT (float cycles)
 {
     const auto& T = SineTable::get();
-    float p = cycles - std::floor (cycles);
+    float p = cycles - floorF (cycles);
     float f = p * SineTable::N;
     int i = (int) f; if (i >= SineTable::N) i = SineTable::N - 1;
     float fr = f - (float) i;
@@ -364,11 +384,12 @@ inline float triFoldAdaa (float x, float& x1, float& F1)
 // the delay is constant, so it runs whether or not the shaper is active.
 struct Oversampler4
 {
-    HalfBand<47> upA, dnA; HalfBand<19> upB, dnB;
-    void reset() { upA.reset(); dnA.reset(); upB.reset(); dnB.reset(); }
-    // up A 11.5 + down A 11 + (up B 2.25 + down B 2) at 4x/2x, in input samples: decimators emit on the
-    // second sample of each pair, half a high-rate sample earlier than the centre. Measured: 26.75.
-    static constexpr float latency() { return 26.75f; }
+    HalfBand<47> upA, dnA; HalfBand<19> upB, dnB; float z4 = 0;
+    void reset() { upA.reset(); dnA.reset(); upB.reset(); dnB.reset(); z4 = 0; }
+    // up A 11.5 + down A 11 + (up B 2.25 + down B 2), in input samples (decimators emit on the second sample of
+    // each pair): 26.75, plus one 4x sample of delay after the shaper so the total is a whole 27 samples and the
+    // lane can bypass the oversampler with a plain delay line
+    static constexpr int latency() { return 27; }
     template <typename F>
     inline float process (float x, F&& shaper)
     {
@@ -381,7 +402,8 @@ struct Oversampler4
             for (int b = 0; b < 2; ++b)
             {
                 upB.push (b == 0 ? u : 0.f);
-                y4[b] = shaper (2.f * upB.out());
+                const float y = shaper (2.f * upB.out());
+                y4[b] = z4; z4 = y;
             }
             dnB.push (y4[0]); dnB.push (y4[1]);
             y2[a] = dnB.out();

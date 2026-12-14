@@ -17,7 +17,7 @@ struct PRef
     std::atomic<float>* raw = nullptr; juce::RangedAudioParameter* p = nullptr;
     void bind (juce::AudioProcessorValueTreeState& s, const juce::String& id) { raw = s.getRawParameterValue (id); p = s.getParameter (id); jassert (raw && p); }
     inline float get() const { return raw->load (std::memory_order_relaxed); }
-    inline int geti() const { return (int) std::lround (get()); }
+    inline int geti() const { return roundI (get()); }
     inline bool on() const { return get() > 0.5f; }
     inline float mod (float m) const
     {
@@ -75,8 +75,41 @@ struct Voice
 struct LaneBus
 {
     EqBank eq; SVF monoHp; SVFCoefs monoC; float monoCache = -1.f; float muteSm = 1.f, powerSm = 1.f;
-    Oversampler4 osDrive[2];          // lane Drive runs at 4x (constant latency, always on)
+    // Lane Drive at 4x. With Drive at 0 the lane takes a plain 27-sample delay instead (the oversampler's exact
+    // latency), so the lane's delay never changes; switching primes the oversampler with the recent input and
+    // crossfades over 64 samples.
+    Oversampler4 osDrive[2];
     float foldX[2] = {}, foldF[2] = {};   // Wavefolder ADAA state
+    static constexpr int kHist = 64;
+    float dHist[2][kHist] = {}; int dPos = 0; bool osOn = false; float osGain = 0.f;
+    template <typename Shaper>
+    inline void drive (float* x, bool want, Shaper&& shaper)
+    {
+        dHist[0][dPos] = x[0]; dHist[1][dPos] = x[1];
+        const int dl = (dPos - Oversampler4::latency()) & (kHist - 1);
+        if (want && ! osOn)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                osDrive[c].reset(); foldX[c] = 0.f; foldF[c] = triFoldInt (0.f);
+                for (int k = kHist - 1; k >= 1; --k) osDrive[c].process (dHist[c][(dPos - k) & (kHist - 1)], [] (float v) { return v; });
+            }
+            osOn = true;
+        }
+        if (osOn)
+        {
+            osGain = want ? std::min (1.f, osGain + 1.f / 64.f) : std::max (0.f, osGain - 1.f / 64.f);
+            for (int c = 0; c < 2; ++c)
+            {
+                const float dry = dHist[c][dl];
+                const float y = osDrive[c].process (x[c], [&] (float v) { return shaper (c, v); });
+                x[c] = dry + (y - dry) * osGain;
+            }
+            if (! want && osGain <= 0.f) osOn = false;
+        }
+        else { x[0] = dHist[0][dl]; x[1] = dHist[1][dl]; }
+        dPos = (dPos + 1) & (kHist - 1);
+    }
 };
 
 struct ScopeRing

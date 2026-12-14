@@ -347,7 +347,7 @@ void CaosmoProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (int i = 0; i < kNumTrig; ++i) gTrig[i].reset ((uint32_t) i * 7717u + 3u);
     heldCount = 0; for (auto& h : held) h = 0; lastNote = -1; loopPos = 0;
     // constant: the look-ahead delay runs whether or not the limiter is on, the lane Drive oversampler always
-    setLatencySamples (master.latency() + (int) std::lround (Oversampler4::latency()));
+    setLatencySamples (master.latency() + Oversampler4::latency());
     if (shapesDirtyFromTree) syncShapesFromTree();
 }
 
@@ -981,9 +981,8 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
         {
             float x[2] = { bl[k], br[k] };
             if (eq) { x[0] = B.eq.tick (x[0], 0); x[1] = B.eq.tick (x[1], 1); }
-            // Drive at 4x. The oversampler runs even with Drive at 0 so the lane's delay never changes.
-            for (int c = 0; c < 2; ++c)
-                x[c] = B.osDrive[c].process (x[c], [&] (float xs)
+            // Drive at 4x, or a plain delay of the same length while Drive is at 0 (LaneBus::drive)
+            B.drive (x, drv > 0.001f, [&] (int c, float xs)
                 {
                     if (drv <= 0.001f) return xs;
                     const float in = xs * g; float y;
