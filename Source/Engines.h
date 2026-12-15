@@ -87,6 +87,7 @@ struct EDuffing
         const int outM = c[0], dw = c[1];
         const float h = std::min (k2Pi * f0 / 1.41421356f / sr, 0.6f);
         const float drInc = omega * f0 / sr;
+        const float bdt = clampf (drInc, 1e-5f, 0.45f);
         const float gd = gamma * 0.9f;
         const float nzA = 1.f - std::exp (-k2Pi * std::min (omega * f0, sr * 0.4f) / sr);
         const float ws = std::sqrt (stiff);
@@ -97,9 +98,10 @@ struct EDuffing
             switch (dw)
             {
                 case 0: d = sinT (ph); break;
-                case 1: d = ph < 0.5f ? 1.f : -1.f; break;
+                // 0.8: band-limited (PolyBLEP) square and saw; the naive ones aliased at high notes (this engine runs at the host rate)
+                case 1: { float h = ph + 0.5f; h -= floorF (h); d = (ph < 0.5f ? 1.f : -1.f) + polyBlep (ph, bdt) - polyBlep (h, bdt); } break;
                 case 2: d = 1.f - 4.f * std::fabs (ph - 0.5f); break;
-                case 3: d = 2.f * ph - 1.f; break;
+                case 3: d = 2.f * ph - 1.f - polyBlep (ph, bdt); break;
                 default: nz += (rng.bi() - nz) * nzA; d = nz * 2.5f; break;
             }
             const float F = gd * (d + fb * 1.6f * x * ws);

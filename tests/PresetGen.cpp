@@ -110,7 +110,7 @@ namespace
                 }
                 else if (head.startsWith ("ATTR")) id = attrId (head.getTrailingIntValue() - 1, k.toRawUTF8());
                 else if (head.startsWith ("TRIG")) id = trigId (head.getTrailingIntValue() - 1, k.toRawUTF8());
-                else if (head.startsWith ("FX") && head.length() == 4) id = fxId (head[2] - 'A', head[3] - '1', k.toRawUTF8());
+                else if (head.startsWith ("FX") && head.length() == 4) id = fxId (head[2] == 'I' ? kInsertChain : head[2] - 'A', head[3] - '1', k.toRawUTF8());
                 else if (head.startsWith ("FX") && head.length() == 3) id = busId (head[2] - 'A', k.toRawUTF8());
                 else if (head == "G") id = k;
                 else { lastError = "unknown line head " + head; return false; }

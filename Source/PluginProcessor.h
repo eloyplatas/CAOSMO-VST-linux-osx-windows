@@ -41,7 +41,7 @@ struct TrigRefs { PRef on, mode, rate, sync, div, dev, prob, shape, len, dist, a
 struct VenvRefs { PRef on, time, sync, div, level, za, zd, zs, zr, pa, pd, ps, mode, voicing, retrig; };
 struct AttrRefs { PRef on, type, rate, sync, div, p1, p2, smooth, level, out, mode, retrig; };
 struct SlotRefs { PRef src, dst, amt, pol, curve, lag, fin, fout, jit, quant, cc; };
-struct FxRefs { PRef type, on, p[kFxParams], opt; };
+struct FxRefs { PRef type, on, p[kFxParams], opt, opt2, mode; };
 struct MasterRefs
 {
     PRef bypass, eqon, eq[kEqN], analyzer, saton, satdrive, satmix, satflav, satos, compon, thr, ratio, att, rel, knee, cgain, glue, schpf, sc;
@@ -192,7 +192,6 @@ public:
 
     int engineOfLane (int l) const { return lr[l].engine.geti(); }
     MasterChain& masterChain() { return master; }
-    float delugeCompGR() const { return deluge.compressorReduction(); }
     FxSlot& fxSlot (int b, int s) { return *fx[b][s]; }
     double getSr() const { return sr; }
 
@@ -226,17 +225,14 @@ private:
 
     double sr = 48000.0; int maxBlock = 512;
     LaneRefs lr[kNumLanes]; LfoRefs lfoR[kNumLfo]; VenvRefs venvR[kNumVenv]; AttrRefs attrR[kNumAttr]; SlotRefs slotR[kNumSlots];
-    FxRefs fxR[kNumBuses][kSlotsPerBus]; PRef busLevel[kNumBuses]; MasterRefs mr;
+    FxRefs fxR[kNumChains][kSlotsPerBus]; PRef busLevel[kNumBuses]; MasterRefs mr;
     PRef outGain, voicesP, legato, glide, glideMode, tune, pbRange, pbNote, mpeMode, hqP, macro[kNumMacros], loopOn, loopLen, loopSync, loopDiv, nrandDist;
     TrigRefs trigR[kNumTrig]; TrigGen gTrig[kNumTrig]; float gTrigVal[kNumTrig] = {}; float trigStutterGate = 0;
 
     std::vector<std::unique_ptr<Voice>> voices;
     LaneBus bus[kNumLanes];
-    std::unique_ptr<FxSlot> fx[kNumBuses][kSlotsPerBus];
+    std::unique_ptr<FxSlot> fx[kNumChains][kSlotsPerBus];
     MasterChain master;
-    DelugeRack deluge; DelugeParams dlp;
-    struct DelugeRefs { PRef on, modtype, modrate, moddepth, modfb, modoff, bass, treble, bassf, treblef, srr, crush, sat, dlyamt, dlyrate, dlysync, dlysynctype, dlypp, dlyanalog,
-                        rvbmodel, rvbamt, rvbroom, rvbdamp, rvbwidth, rvbhpf, rvblpf, rvbpan, cmpthr, cmpratio, cmpatt, cmprel, cmpsc, cmpblend, stutter, sturate, stuquant, sturev, stupp, vol; } dr;
     LfoState gLfo[kNumLfo]; float gLfoVal[kNumLfo] = {};
     VenvPlayer gVenv[kNumVenv]; float gVenvVal[kNumVenv] = {};
     AttrMod gAttr[kNumAttr]; float gAttrVal[kNumAttr] = {};

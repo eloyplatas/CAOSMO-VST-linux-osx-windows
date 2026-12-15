@@ -57,5 +57,6 @@ private:
     std::unique_ptr<Overlay> overlay;
     juce::OwnedArray<FloatingWindow> floating;
     int page = 0;
+    juce::Rectangle<int> statusArea; juce::String lastTop, lastBottom;
 };
 } // namespace cz

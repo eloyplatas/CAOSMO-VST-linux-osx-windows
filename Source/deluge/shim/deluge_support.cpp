@@ -269,4 +269,5 @@ int32_t cableToLinearParamShortcut(int32_t sourceValue) {
 }
 
 // upstream: model/voice/voice.cpp (PLACE_INTERNAL_FRUNK int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES])
-int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES];
+// Caosmo: thread_local, so two plugin instances rendering on different threads never share it
+thread_local int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES];

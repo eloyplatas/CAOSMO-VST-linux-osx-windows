@@ -67,6 +67,14 @@ inline float sinT (float cycles)
     return T.t[i] + (T.t[i + 1] - T.t[i]) * fr;
 }
 
+// PolyBLEP residual for a unit step at phase 0 (t: phase 0..1, dt: phase increment per sample)
+inline float polyBlep (float t, float dt)
+{
+    if (t < dt) { t /= dt; return t + t - t * t - 1.f; }
+    if (t > 1.f - dt) { t = (t - 1.f) / dt; return t * t + t + t + 1.f; }
+    return 0.f;
+}
+
 struct DCBlock
 {
     float x1 = 0, y1 = 0, R = 0.9987f;
@@ -340,10 +348,52 @@ struct HalfBand
     {
         const float* w = ring + pos;                             // w[0] oldest ... w[T - 1] newest
         const auto& t = taps();
-        float acc = 0.5f * w[C];
-        for (int i = 0; i < K; ++i) acc += t[(size_t) i] * (w[C - (2 * i + 1)] + w[C + (2 * i + 1)]);
-        return acc;
+        // 0.8: four independent partial sums instead of one dependent chain of adds (the loop was latency-bound)
+        float a0 = 0.5f * w[C], a1 = 0.f, a2 = 0.f, a3 = 0.f;
+        int i = 0;
+        for (; i + 3 < K; i += 4)
+        {
+            a0 += t[(size_t) i]     * (w[C - (2 * i + 1)] + w[C + (2 * i + 1)]);
+            a1 += t[(size_t) i + 1] * (w[C - (2 * i + 3)] + w[C + (2 * i + 3)]);
+            a2 += t[(size_t) i + 2] * (w[C - (2 * i + 5)] + w[C + (2 * i + 5)]);
+            a3 += t[(size_t) i + 3] * (w[C - (2 * i + 7)] + w[C + (2 * i + 7)]);
+        }
+        for (; i < K; ++i) a0 += t[(size_t) i] * (w[C - (2 * i + 1)] + w[C + (2 * i + 1)]);
+        return (a0 + a1) + (a2 + a3);
     }
+};
+
+// 1:2 interpolator with the same half-band, in polyphase form (0.8). Feeding HalfBand<T> a zero-stuffed signal
+// spends half of its multiplies on zeros; here each input gives the two output samples directly:
+//   even() = sum t[i] * (x[m - (M-1-i)] + x[m - (M+i)])   (K = M multiplies)
+//   odd()  = 0.5 * x[m - (M-1)]                            (one)
+// Same values as HalfBand<T> on the zero-stuffed input (up to float rounding); multiply by 2 for unity gain.
+template <int T>
+struct HalfBandUp
+{
+    static constexpr int M = (T + 1) / 4;
+    float ring[4 * (size_t) M] {}; int pos = 0;                 // last 2M inputs, mirrored
+    void reset() { std::fill (std::begin (ring), std::end (ring), 0.f); pos = 0; }
+    inline void push (float x) { ring[pos] = ring[pos + 2 * M] = x; if (++pos == 2 * M) pos = 0; }
+    // x(d): input d samples ago (d = 0 newest, up to 2M - 1)
+    inline float x (int d) const { return ring[pos + 2 * M - 1 - d]; }
+    inline float even() const
+    {
+        const auto& t = HalfBand<T>::taps();
+        const float* r = ring + pos + 2 * M - 1;                 // r[-d] = x (d)
+        float a0 = 0.f, a1 = 0.f, a2 = 0.f, a3 = 0.f;
+        int i = 0;
+        for (; i + 3 < M; i += 4)
+        {
+            a0 += t[(size_t) i]     * (r[-(M - 1 - i)] + r[-(M + i)]);
+            a1 += t[(size_t) i + 1] * (r[-(M - 2 - i)] + r[-(M + i + 1)]);
+            a2 += t[(size_t) i + 2] * (r[-(M - 3 - i)] + r[-(M + i + 2)]);
+            a3 += t[(size_t) i + 3] * (r[-(M - 4 - i)] + r[-(M + i + 3)]);
+        }
+        for (; i < M; ++i) a0 += t[(size_t) i] * (r[-(M - 1 - i)] + r[-(M + i)]);
+        return (a0 + a1) + (a2 + a3);
+    }
+    inline float odd() const { return 0.5f * x (M - 1); }
 };
 
 // 2:1 decimator for oversampled engines (stereo; mono chunks run the filter once)
@@ -384,7 +434,7 @@ inline float triFoldAdaa (float x, float& x1, float& F1)
 // the delay is constant, so it runs whether or not the shaper is active.
 struct Oversampler4
 {
-    HalfBand<47> upA, dnA; HalfBand<19> upB, dnB; float z4 = 0;
+    HalfBandUp<47> upA; HalfBand<47> dnA; HalfBandUp<19> upB; HalfBand<19> dnB; float z4 = 0;
     void reset() { upA.reset(); dnA.reset(); upB.reset(); dnB.reset(); z4 = 0; }
     // up A 11.5 + down A 11 + (up B 2.25 + down B 2), in input samples (decimators emit on the second sample of
     // each pair): 26.75, plus one 4x sample of delay after the shaper so the total is a whole 27 samples and the
@@ -394,15 +444,15 @@ struct Oversampler4
     inline float process (float x, F&& shaper)
     {
         float y2[2];
+        upA.push (x);
         for (int a = 0; a < 2; ++a)
         {
-            upA.push (a == 0 ? x : 0.f);
-            const float u = 2.f * upA.out();                     // zero-stuffed: gain 2
+            const float u = 2.f * (a == 0 ? upA.even() : upA.odd());   // polyphase interpolation, gain 2
+            upB.push (u);
             float y4[2];
             for (int b = 0; b < 2; ++b)
             {
-                upB.push (b == 0 ? u : 0.f);
-                const float y = shaper (2.f * upB.out());
+                const float y = shaper (2.f * (b == 0 ? upB.even() : upB.odd()));
                 y4[b] = z4; z4 = y;
             }
             dnB.push (y4[0]); dnB.push (y4[1]);

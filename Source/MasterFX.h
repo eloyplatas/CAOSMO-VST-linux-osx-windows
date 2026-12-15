@@ -2,107 +2,20 @@
 #pragma once
 #include "DSP.h"
 #include "Params.h"
+#include "DelugeFX.h"
 #include <juce_dsp/juce_dsp.h>
 
 namespace cz
 {
 //==============================================================================
-struct FxReverb
-{
-    static constexpr int N = 8;
-    Delay line[N], pre[2]; Delay ap[2][4]; float lp[N] {}; float sr = 48000.f, mph[N] {};
-    void prepare (float s)
-    {
-        sr = s;
-        for (auto& l : line) l.init ((int) (s * 0.32f));
-        pre[0].init ((int) (s * 0.21f)); pre[1].init ((int) (s * 0.21f));
-        for (auto& c : ap) for (auto& a : c) a.init ((int) (s * 0.02f));
-        reset();
-    }
-    void reset() { for (auto& l : line) l.clear(); for (auto& p : pre) p.clear(); for (auto& c : ap) for (auto& a : c) a.clear(); for (auto& v : lp) v = 0; for (int i = 0; i < N; ++i) mph[i] = 0.13f * (float) i; }
-    void process (float* L, float* R, int n, const float* p)
-    {
-        static const float base[N] = { 29.7f, 37.1f, 41.1f, 43.7f, 47.9f, 53.3f, 59.9f, 67.7f };
-        static const float apMs[4] = { 4.7f, 3.6f, 2.8f, 1.9f };
-        const float size = p[0], damp = p[1], preMs = p[2] * 200.f, mod = p[3], level = p[4];
-        const float scale = 0.45f + size * 1.9f;
-        const float t60 = 0.3f + size * size * 12.f;
-        float len[N], g[N];
-        for (int i = 0; i < N; ++i) { len[i] = base[i] * 0.001f * sr * scale; g[i] = std::pow (10.f, -3.f * len[i] / (t60 * sr)); }
-        const float dc = std::exp (-k2Pi * (18000.f * std::pow (0.08f, damp)) / sr);
-        const float preS = std::max (1.f, preMs * 0.001f * sr);
-        const float mDepth = mod * 0.0006f * sr;
-        for (int k = 0; k < n; ++k)
-        {
-            float in[2] = { L[k], R[k] };
-            for (int c = 0; c < 2; ++c)
-            {
-                pre[c].write (in[c]);
-                float x = pre[c].read (preS);
-                for (int a = 0; a < 4; ++a)
-                {
-                    const float d = apMs[a] * 0.001f * sr * (c ? 1.07f : 1.f);
-                    const float z = ap[c][a].read (d);
-                    const float y = -0.6f * x + z;
-                    ap[c][a].write (x + 0.6f * y);
-                    x = y;
-                }
-                in[c] = x;
-            }
-            float o[N];
-            for (int i = 0; i < N; ++i)
-            {
-                mph[i] += (0.11f + 0.07f * (float) i) / sr; if (mph[i] >= 1.f) mph[i] -= 1.f;
-                float v = line[i].read (len[i] + mDepth * (1.f + sinT (mph[i])));
-                lp[i] = v + dc * (lp[i] - v);
-                o[i] = lp[i] * g[i];
-            }
-            // fast Walsh-Hadamard mix
-            for (int h = 1; h < N; h <<= 1)
-                for (int i = 0; i < N; i += h << 1)
-                    for (int j = i; j < i + h; ++j) { const float a = o[j], b = o[j + h]; o[j] = a + b; o[j + h] = a - b; }
-            const float nrm = 0.35355339f;
-            for (int i = 0; i < N; ++i) line[i].write (o[i] * nrm + ((i & 1) ? in[1] : in[0]) * 0.5f);
-            float oL = 0, oR = 0;
-            for (int i = 0; i < N; i += 2) { oL += lp[i]; oR += lp[i + 1]; }
-            L[k] = oL * 0.55f * level; R[k] = oR * 0.55f * level;
-        }
-    }
-};
-
-struct FxDelay
-{
-    Delay d[2]; float sr = 48000.f, lp[2] {}, tSm = 0.3f, ph = 0, drift = 0, dTarget = 0; Rng rng;
-    void prepare (float s) { sr = s; d[0].init ((int) (s * 2.2f)); d[1].init ((int) (s * 2.2f)); reset(); }
-    void reset() { d[0].clear(); d[1].clear(); lp[0] = lp[1] = 0; tSm = -1.f; }
-    void process (float* L, float* R, int n, const float* p, bool ping)
-    {
-        const float tMs = std::pow (2000.f, p[0]), fb = p[1] * 0.98f, damp = p[2], wob = p[3], level = p[4];
-        const float target = clampf (tMs * 0.001f * sr, 2.f, (float) d[0].b.size() - 600.f);
-        if (tSm < 0) tSm = target;
-        const float dc = std::exp (-k2Pi * (16000.f * std::pow (0.05f, damp)) / sr);
-        const float ts = 1.f - std::exp (-1.f / (0.08f * sr));
-        for (int k = 0; k < n; ++k)
-        {
-            tSm += (target - tSm) * ts;
-            ph += 0.6f / sr; if (ph >= 1.f) ph -= 1.f;
-            if ((k & 63) == 0) dTarget = rng.bi();
-            drift += (dTarget - drift) * 0.0005f;
-            const float m = wob * 0.004f * sr * (0.6f * sinT (ph) + 0.4f * drift);
-            float a = d[0].read (tSm + m + 1.f), b = d[1].read (tSm * (ping ? 1.f : 1.013f) + m + 1.f);
-            lp[0] = a + dc * (lp[0] - a); lp[1] = b + dc * (lp[1] - b);
-            if (ping) { d[0].write (clampf (0.5f * (L[k] + R[k]) + fb * lp[1], -4.f, 4.f)); d[1].write (clampf (fb * lp[0], -4.f, 4.f)); }
-            else { d[0].write (clampf (L[k] + fb * lp[0], -4.f, 4.f)); d[1].write (clampf (R[k] + fb * lp[1], -4.f, 4.f)); }
-            L[k] = a * level; R[k] = b * level;
-        }
-    }
-};
-
 struct FxFreqShift
 {
     // Olli Niemitalo's 90° IIR allpass pair
     struct AP { float a = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0; inline float tick (float x) { const float y = a * (x + y2) - x2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; } };
     AP pa[2][4], pb[2][4]; float dly[2] {}, ph = 0, fbS[2] {}, sr = 48000.f;
+    // 0.8: an upward shift moves the top of the spectrum past Nyquist, where it folds back as inharmonic aliases.
+    // The input is low-passed (48 dB/oct) just below Nyquist minus the shift, so nothing can cross it.
+    SVF aa[2][4]; SVFCoefs aaC; float aaFor = -1.f; bool aaOn = false, antiAlias = true;
     void prepare (float s)
     {
         sr = s;
@@ -111,19 +24,28 @@ struct FxFreqShift
         for (int c = 0; c < 2; ++c) for (int i = 0; i < 4; ++i) { pa[c][i].a = A[i] * A[i]; pb[c][i].a = Bc[i] * Bc[i]; }
         reset();
     }
-    void reset() { for (int c = 0; c < 2; ++c) { for (auto& a : pa[c]) a.x1 = a.x2 = a.y1 = a.y2 = 0; for (auto& a : pb[c]) a.x1 = a.x2 = a.y1 = a.y2 = 0; dly[c] = fbS[c] = 0; } }
+    void reset() { for (int c = 0; c < 2; ++c) { for (auto& a : pa[c]) a.x1 = a.x2 = a.y1 = a.y2 = 0; for (auto& a : pb[c]) a.x1 = a.x2 = a.y1 = a.y2 = 0; dly[c] = fbS[c] = 0; for (auto& f : aa[c]) f.reset(); } }
     void process (float* L, float* R, int n, const float* p)
     {
         float s = 2.f * p[0] - 1.f; const float shift = s * s * s * 2000.f, fb = p[1] * 0.9f, level = p[2];
         const float inc = shift / sr;
+        // the I*cos - Q*sin product moves the spectrum DOWN by `shift` (0.7 behaviour, kept): a negative shift moves it up
+        const float upward = -shift;
+        if (std::fabs (shift - aaFor) > 1.f)
+        {
+            aaFor = shift; const float edge = 0.5f * sr - upward;
+            aaOn = antiAlias && upward > 1.f;
+            if (aaOn) aaC = svfMake (0, std::max (20.f, 0.88f * edge), sr, 0.7071f);
+        }
         for (int k = 0; k < n; ++k)
         {
-            ph += inc; ph -= std::floor (ph);
+            ph += inc; ph -= floorF (ph);
             const float co = sinT (ph + 0.25f), si = sinT (ph);
             float* io[2] = { L + k, R + k };
             for (int c = 0; c < 2; ++c)
             {
                 float x = *io[c] + fb * fbS[c];
+                if (aaOn) for (auto& f : aa[c]) x = f.tick (x, aaC);
                 float i1 = x, q1 = x;
                 for (auto& a : pa[c]) i1 = a.tick (i1);
                 for (auto& a : pb[c]) q1 = a.tick (q1);
@@ -132,54 +54,6 @@ struct FxFreqShift
                 fbS[c] = clampf (o, -2.f, 2.f);
                 *io[c] = o * level;
             }
-        }
-    }
-};
-
-struct FxGranular
-{
-    static constexpr int G = 32;
-    struct Gr { bool on = false; float pos = 0, inc = 1, age = 0, len = 1, gl = 1, gr = 1; };
-    std::vector<float> buf[2]; int w = 0, size = 1; Gr g[G]; float sr = 48000.f, acc = 0, next = 0; Rng rng;
-    void prepare (float s) { sr = s; size = (int) (s * 4.f); buf[0].assign ((size_t) size, 0.f); buf[1].assign ((size_t) size, 0.f); reset(); }
-    void reset() { std::fill (buf[0].begin(), buf[0].end(), 0.f); std::fill (buf[1].begin(), buf[1].end(), 0.f); for (auto& q : g) q.on = false; w = 0; acc = 0; next = 0; }
-    inline float rd (int c, float pos) const
-    {
-        while (pos < 0) pos += (float) size; while (pos >= (float) size) pos -= (float) size;
-        const int i0 = (int) pos; const int i1 = (i0 + 1) % size; const float f = pos - (float) i0;
-        return buf[c][(size_t) i0] + (buf[c][(size_t) i1] - buf[c][(size_t) i0]) * f;
-    }
-    void process (float* L, float* R, int n, const float* p, bool freeze)
-    {
-        const float lenS = 10.f * std::pow (50.f, p[0]) * 0.001f * sr, dens = std::pow (40.f, p[1]), scatter = p[2];
-        const float pitch = std::exp2 (std::round (p[3] * 48.f - 24.f) / 12.f), level = p[4];
-        const float interval = sr / dens;
-        const float norm = 1.f / std::sqrt (std::max (1.f, dens * lenS / sr));
-        for (int k = 0; k < n; ++k)
-        {
-            if (! freeze) { buf[0][(size_t) w] = L[k]; buf[1][(size_t) w] = R[k]; if (++w >= size) w = 0; }
-            if (++acc >= next)
-            {
-                acc = 0; next = interval * (0.5f + rng.next());
-                for (auto& q : g) if (! q.on)
-                {
-                    q.on = true; q.age = 0; q.len = lenS; q.inc = pitch;
-                    const float back = lenS * std::max (1.f, pitch) + 64.f + scatter * rng.next() * sr * 1.5f;
-                    q.pos = (float) w - std::min (back, (float) size - lenS * 4.f - 8.f);
-                    const float pan = rng.bi() * 0.8f; q.gl = std::sqrt (0.5f * (1.f - pan)) * 1.414f; q.gr = std::sqrt (0.5f * (1.f + pan)) * 1.414f;
-                    break;
-                }
-            }
-            float oL = 0, oR = 0;
-            for (auto& q : g)
-            {
-                if (! q.on) continue;
-                const float t = q.age / q.len; const float win = 0.5f - 0.5f * sinT (t + 0.25f) * 1.f;
-                const float wv = sinT (0.5f * t); const float wn = wv * wv; (void) win;
-                oL += rd (0, q.pos) * wn * q.gl; oR += rd (1, q.pos) * wn * q.gr;
-                q.pos += q.inc; q.age += 1.f; if (q.age >= q.len) q.on = false;
-            }
-            L[k] = oL * norm * level; R[k] = oR * norm * level;
         }
     }
 };
@@ -349,41 +223,76 @@ struct FxSquiz
     }
 };
 
+// Ring modulator at 2x: the sum frequencies (input + carrier) can pass Nyquist, so the product is formed at twice
+// the rate and decimated (0.8; 0.7 multiplied at the host rate and folded them back as aliases)
+struct FxRingMod
+{
+    HalfBandUp<47> up[2]; HalfBand<47> dn[2]; float ph = 0, sr = 48000.f; bool oversample = true;
+    void prepare (float s) { sr = s; reset(); }
+    void reset() { for (auto& u : up) u.reset(); for (auto& d : dn) d.reset(); ph = 0; }
+    void process (float* L, float* R, int n, const float* p)
+    {
+        const float inc = std::pow (4000.f, p[0]) / (2.f * sr), level = p[1];
+        float* io[2] = { L, R };
+        if (! oversample)
+        {   // 0.7 behaviour, kept for the alias test
+            for (int k = 0; k < n; ++k) { const float c0 = sinT (ph); ph += 2.f * inc; ph -= floorF (ph); L[k] *= c0 * level; R[k] *= c0 * level; }
+            return;
+        }
+        for (int k = 0; k < n; ++k)
+        {
+            const float c0 = sinT (ph); ph += inc; ph -= floorF (ph);
+            const float c1 = sinT (ph); ph += inc; ph -= floorF (ph);
+            for (int c = 0; c < 2; ++c)
+            {
+                up[c].push (io[c][k]);
+                dn[c].push (2.f * up[c].even() * c0); dn[c].push (2.f * up[c].odd() * c1);
+                io[c][k] = dn[c].out() * level;
+            }
+        }
+    }
+};
+
 struct FxSlot
 {
-    int type = 0; FxReverb rv; FxDelay dl; FxFreqShift fs; FxGranular gr; FxHowl hw; FxSpectral sp; FxWaveLoss wl; FxSquiz sq; float rph = 0, sr = 48000.f;
+    int type = 0; FxFreqShift fs; FxHowl hw; FxSpectral sp; FxWaveLoss wl; FxSquiz sq; FxRingMod rm; DelugeSlot dl; float sr = 48000.f;
+    float dryL[64], dryR[64];
     std::atomic<float> inPk { 0 }, outPk { 0 };
-    void prepare (float s) { sr = s; rv.prepare (s); dl.prepare (s); fs.prepare (s); gr.prepare (s); hw.prepare (s); sp.prepare (s); sq.prepare (s); wl.reset(); }
+    void prepare (float s) { sr = s; fs.prepare (s); hw.prepare (s); sp.prepare (s); sq.prepare (s); wl.reset(); rm.prepare (s); dl.prepare (s); type = 0; }
     void setType (int t)
     {
         if (t == type) return;
         type = t;
-        switch (t) { case 1: rv.reset(); break; case 2: dl.reset(); break; case 3: fs.reset(); break; case 4: gr.reset(); break; case 5: hw.reset(); break;
-                     case 7: case 8: case 9: case 10: sp.reset(); break; case 11: wl.reset(); break; case 12: sq.reset(); break; default: break; }
+        switch (t)
+        {
+            case FX_FreqShift: fs.reset(); break; case FX_Howl: hw.reset(); break; case FX_RingMod: rm.reset(); break;
+            case FX_Diffuse: case FX_MagNoise: case FX_RandComb: case FX_NoiseSynth: sp.reset(); break;
+            case FX_WaveLoss: wl.reset(); break; case FX_Squiz: sq.reset(); break;
+            default: break;     // the Deluge slot resets itself when its type changes
+        }
     }
-    void process (float* L, float* R, int n, const float* p, bool opt)
+    // insert: the slot is on the INSERT chain (the whole mix); the wet-only effects are mixed back over the dry signal
+    void process (float* L, float* R, int n, const float* p, int mode, bool opt, bool opt2, bool insert, double bpm, bool stutterGate)
     {
         float ip = 0; for (int k = 0; k < n; ++k) ip = std::max (ip, std::max (std::fabs (L[k]), std::fabs (R[k])));
-        switch (type)
+        const bool addDry = insert && fxIsWet (type) && ! fxIsDeluge (type);
+        if (addDry) for (int k = 0; k < n; ++k) { dryL[k] = L[k]; dryR[k] = R[k]; }
+        if (fxIsDeluge (type)) dl.process (L, R, n, type, p, mode, opt, opt2, ! insert, bpm, stutterGate);
+        else switch (type)
         {
-            case 1: rv.process (L, R, n, p); break;
-            case 2: dl.process (L, R, n, p, opt); break;
-            case 3: fs.process (L, R, n, p); break;
-            case 4: gr.process (L, R, n, p, opt); break;
-            case 5: hw.process (L, R, n, p); break;
-            case 6:
-            {
-                const float inc = std::pow (4000.f, p[0]) / sr, level = p[1];
-                for (int k = 0; k < n; ++k) { rph += inc; rph -= std::floor (rph); const float m = sinT (rph) * level; L[k] *= m; R[k] *= m; }
-            } break;
-            case 7: case 8: case 9: case 10: sp.process (L, R, n, p, type, opt); break;
-            case 11: wl.process (L, R, n, p, opt); break;
-            case 12: sq.process (L, R, n, p); break;
+            case FX_FreqShift: fs.process (L, R, n, p); break;
+            case FX_Howl: hw.process (L, R, n, p); break;
+            case FX_RingMod: rm.process (L, R, n, p); break;
+            case FX_Diffuse: case FX_MagNoise: case FX_RandComb: case FX_NoiseSynth: sp.process (L, R, n, p, 7 + (type - FX_Diffuse), opt); break;
+            case FX_WaveLoss: wl.process (L, R, n, p, opt); break;
+            case FX_Squiz: sq.process (L, R, n, p); break;
             default: break;
         }
+        if (addDry) for (int k = 0; k < n; ++k) { L[k] += dryL[k]; R[k] += dryR[k]; }
         float op = 0; for (int k = 0; k < n; ++k) op = std::max (op, std::max (std::fabs (L[k]), std::fabs (R[k])));
         inPk.store (std::max (ip, inPk.load() * 0.97f)); outPk.store (std::max (op, outPk.load() * 0.97f));
     }
+    float compressorReduction() const { return type == FX_Compressor ? dl.compressorReduction() : 0.f; }
 };
 
 //==============================================================================
@@ -430,6 +339,17 @@ struct MasterChain
     float gr = 0, fbL = 0, fbR = 0; SVF scHp[2]; SVFCoefs scC; bool scOn = false; float scCache = -1;
     SVF monoHp; SVFCoefs monoC; float monoCache = -1;
     std::vector<float> laBuf[2]; int laW = 0, laLen = 1; std::vector<float> gBuf; float limG = 1.f, grAvg = 0;
+    // minimum of the last laLen + 1 gain requests (monotonic queue: O(1) per sample instead of O(laLen))
+    std::vector<float> mqV; std::vector<int64_t> mqI; int mqH = 0, mqT = 0; int64_t mqN = 0;
+    inline float pushMin (float v)
+    {
+        const int cap = (int) mqV.size();
+        while (mqT != mqH && mqV[(size_t) ((mqT - 1 + cap) % cap)] >= v) mqT = (mqT - 1 + cap) % cap;
+        mqV[(size_t) mqT] = v; mqI[(size_t) mqT] = mqN; mqT = (mqT + 1) % cap;
+        while (mqI[(size_t) mqH] <= mqN - (laLen + 1)) mqH = (mqH + 1) % cap;
+        ++mqN;
+        return mqV[(size_t) mqH];
+    }
     float prevTp[2] {}, prev2[2] {};
     std::atomic<float> compGR { 0 }, limGR { 0 }, tpPeak { 0 }, corr { 0 };
     float cLR = 0, cLL = 1e-9f, cRR = 1e-9f;
@@ -442,12 +362,14 @@ struct MasterChain
         os2->initProcessing ((size_t) maxBlock); os4->initProcessing ((size_t) maxBlock);
         laLen = std::max (8, (int) (s * 0.0015f));
         laBuf[0].assign ((size_t) laLen + 1, 0.f); laBuf[1].assign ((size_t) laLen + 1, 0.f); gBuf.assign ((size_t) laLen + 1, 1.f);
+        mqV.assign ((size_t) laLen + 4, 1.f); mqI.assign ((size_t) laLen + 4, 0);
         reset();
     }
     void reset()
     {
         eq.reset(); gr = 0; fbL = fbR = 0; scHp[0].reset(); scHp[1].reset(); monoHp.reset(); laW = 0; limG = 1.f; grAvg = 0;
         for (auto& b : laBuf) std::fill (b.begin(), b.end(), 0.f); std::fill (gBuf.begin(), gBuf.end(), 1.f);
+        mqH = mqT = 0; mqN = 0; for (int i = 0; i <= laLen; ++i) pushMin (1.f);
         if (os2) os2->reset(); if (os4) os4->reset();
     }
     int latency() const { return laLen; }
@@ -547,7 +469,7 @@ struct MasterChain
                 const float need = pk > ceil ? ceil / pk : 1.f;
                 laBuf[0][(size_t) laW] = L[k]; laBuf[1][(size_t) laW] = R[k]; gBuf[(size_t) laW] = need;
                 if (++laW > laLen) laW = 0;
-                float wmin = 1.f; for (float v : gBuf) wmin = std::min (wmin, v);
+                const float wmin = pushMin (need);
                 const float relMs = p.autoRel ? 30.f + 600.f * clampf (grAvg / 8.f, 0.f, 1.f) : p.lrel;
                 const float rk = std::exp (-1.f / (relMs * 0.001f * sr));
                 const float ak = std::exp (-1.f / (0.3f * (float) laLen));
@@ -565,7 +487,7 @@ struct MasterChain
             // limiter off: keep the same look-ahead delay so the plugin's latency never changes
             for (int k = 0; k < n; ++k)
             {
-                laBuf[0][(size_t) laW] = L[k]; laBuf[1][(size_t) laW] = R[k]; gBuf[(size_t) laW] = 1.f;
+                laBuf[0][(size_t) laW] = L[k]; laBuf[1][(size_t) laW] = R[k]; gBuf[(size_t) laW] = 1.f; pushMin (1.f);
                 if (++laW > laLen) laW = 0;
                 L[k] = laBuf[0][(size_t) laW]; R[k] = laBuf[1][(size_t) laW];
             }

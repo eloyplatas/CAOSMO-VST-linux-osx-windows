@@ -50,7 +50,7 @@ private:
     juce::Point<float> fromScreen (juce::Point<float>) const;
     int hit (juce::Point<float>) const;
     void commit();
-    Ctx& ctx; int idx; VShape shape; juce::String loaded; int drag = -1; bool editing = false, panning = false;
+    Ctx& ctx; int idx; VShape shape; juce::String loaded; int drag = -1; bool editing = false, panning = false; float lastPos = -1.f;
     float vx0 = 0, vx1 = 1, panStart0 = 0; juce::Point<float> panFrom; juce::Array<juce::Point<float>> stroke;
 };
 
@@ -102,14 +102,19 @@ private:
     Ctx& ctx; float hist[kNumLfo][200] {}; int w = 0;
 };
 
-class LevelMeter : public juce::Component, private juce::Timer
+class LevelMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     LevelMeter (std::function<float()> src, bool gr = false) : get (std::move (src)), isGR (gr) { startTimerHz (30); }
     void paint (juce::Graphics&) override;
 private:
-    void timerCallback() override { if (isShowing()) { const float v = get(); hold = v > hold ? v : hold * 0.995f; repaint(); } }
-    std::function<float()> get; bool isGR; float hold = 0;
+    void timerCallback() override
+    {
+        if (! isShowing()) return;
+        const float v = get(); hold = v > hold ? v : hold * 0.995f;
+        if (std::abs (v - lastV) > 1e-4f || std::abs (hold - lastHold) > 1e-3f) { lastV = v; lastHold = hold; repaint(); }   // 0.8: idle meters stay still
+    }
+    std::function<float()> get; bool isGR; float hold = 0, lastV = -1.f, lastHold = -1.f;
 };
 
 class VuMeter : public juce::Component, private juce::Timer

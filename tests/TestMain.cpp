@@ -198,23 +198,16 @@ int main (int argc, char** argv)
         }
     }
     if (mode == "v05fx")
-    {   // new bus effects: level, NaNs; spectral with neutral settings should pass the signal at about unity
+    {   // every slot type on bus A: level and NaNs at three settings of its first knob
         for (int t = 0; t < kNumFxTypes; ++t)
-        {
-            if (t != 0 && t < 7) continue;
             for (float a : { 0.f, 0.5f, 1.f })
             {
                 auto p = fresh(); setP (*p, laneId (0, "engine"), 8.f); setP (*p, laneId (0, "fx1"), 0.f);
                 setP (*p, fxId (0, 0, "type"), (float) t);
-                for (int k = 0; k < kFxParams; ++k) setP (*p, fxId (0, 0, ("p" + String (k + 1)).toRawUTF8()), k == 0 ? a : 0.5f);
-                if (t == 7 || t == 8) setP (*p, fxId (0, 0, "p3"), 0.625f);
-                if (t == 9) { setP (*p, fxId (0, 0, "p4"), 0.625f); }
-                if (t == 10) setP (*p, fxId (0, 0, "p3"), 0.625f);
-                if (t >= 11) setP (*p, fxId (0, 0, "p3"), 0.714f);
+                for (int k = 0; k < kFxParams; ++k) setP (*p, fxId (0, 0, ("p" + String (k + 1)).toRawUTF8()), k == 0 ? a : fxParamDefault (t, k));
                 auto r = render (*p, { 57 }, 1.5f, 0.3f);
-                std::printf ("fx %-11s p1=%.1f rms %6.3f peak %6.3f nans %d   (dry+return; Empty = dry only)\n", kFxTypeNames[t], a, r.rms, r.peak, r.nans);
+                std::printf ("fx %-13s p1=%.1f rms %6.3f peak %6.3f nans %d   (dry+return; Empty = dry only)\n", kFxTypeNames[t], a, r.rms, r.peak, r.nans);
             }
-        }
     }
     if (mode == "spgain")
     {
@@ -233,9 +226,8 @@ int main (int argc, char** argv)
     {   // triggers, new LFO waves and distributions, new attractor types: values stay in range and Loop Lock repeats
         auto p = fresh(); setP (*p, laneId (0, "engine"), 12.f);
         for (int i = 0; i < kNumTrig; ++i) { setP (*p, trigId (i, "mode"), (float) i); setP (*p, trigId (i, "rate"), 8.f); setP (*p, trigId (i, "shape"), (float) (i % 4)); }
-        setP (*p, trigId (0, "action"), 1.f); setP (*p, trigId (1, "action"), 2.f); setP (*p, trigId (2, "action"), 3.f); setP (*p, "dl_on", 1.f);
+        setP (*p, trigId (0, "action"), 1.f); setP (*p, trigId (1, "action"), 3.f); setP (*p, fxId (kInsertChain, 0, "type"), (float) FX_Stutter);
         for (int i = 0; i < 4; ++i) { setP (*p, lfoId (i, "wave"), 8.f + i); setP (*p, lfoId (i, "rate"), 6.f); setP (*p, lfoId (i, "dist"), (float) (i * 3)); }
-        for (int i = 4; i < 8; ++i) { setP (*p, lfoId (i, "wave"), 5.f); setP (*p, lfoId (i, "dist"), (float) (i + 2)); setP (*p, lfoId (i, "rate"), 20.f); }
         for (int i = 0; i < kNumAttr; ++i) { setP (*p, attrId (i, "type"), (float) (5 + i)); setP (*p, attrId (i, "rate"), 3.f); }
         setP (*p, slotId (0, "src"), (float) S_Trig1); setP (*p, slotId (0, "dst"), (float) (kDestLaneBase + LD_Cut)); setP (*p, slotId (0, "amt"), -0.4f);
         setP (*p, slotId (1, "src"), (float) S_Lfo1 + 2); setP (*p, slotId (1, "dst"), (float) (kDestLaneBase + LD_M2)); setP (*p, slotId (1, "amt"), 0.3f);
@@ -395,6 +387,67 @@ int main (int argc, char** argv)
         }
         return bad > 0 ? 1 : 0;
     }
+    if (mode == "bench")
+    {   // best of 5 runs: engines (3 lanes, 8 notes, sub 1 on), then a busy patch with sends, matrix and modulators
+        auto timeIt = [] (std::function<void()> f) { double best = 1e9; for (int r = 0; r < 5; ++r) { auto t0 = std::chrono::steady_clock::now(); f(); best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count()); } return best; };
+        double tot = 0;
+        for (int e = 1; e <= kNumEngines; ++e)
+        {
+            const double el = timeIt ([&] { auto p = fresh(); for (int l = 0; l < 3; ++l) setP (*p, laneId (l, "engine"), (float) e); setP (*p, laneId (0, "sub1lev"), 0.5f);
+                                             render (*p, { 48, 52, 55, 59, 62, 64, 67, 71 }, 2.f, 0.f); });
+            tot += el / 2.0 * 100.0;
+            std::printf ("%-18s %5.1f%%\n", specs[(size_t) e].name, el / 2.0 * 100.0);
+        }
+        std::printf ("ENGINES TOTAL %.1f%%\n", tot);
+        const double busy = timeIt ([&] {
+            auto p = fresh();
+            setP (*p, laneId (0, "engine"), 1); setP (*p, laneId (1, "engine"), 3); setP (*p, laneId (2, "engine"), 12);
+            for (int l = 0; l < 3; ++l) { setP (*p, laneId (l, "fx1"), -6.f); setP (*p, laneId (l, "fx2"), -9.f); setP (*p, laneId (l, "drive"), 0.3f); }
+            setP (*p, "m_limon", 1);
+            for (int i = 0; i < 4; ++i) { setP (*p, slotId (i, "src"), (float) (S_Lfo1 + i)); setP (*p, slotId (i, "dst"), (float) (kDestLaneBase + LD_Cut + (i % 3) * LD_Count)); setP (*p, slotId (i, "amt"), 0.2f); setP (*p, lfoId (i, "mode"), 1); }
+            for (int i = 4; i < 8; ++i) { setP (*p, slotId (i, "src"), (float) (S_Attr1 + i - 4)); setP (*p, slotId (i, "dst"), (float) (kDestLaneBase + LD_M1 + (i % 3) * LD_Count)); setP (*p, slotId (i, "amt"), 0.2f); }
+            render (*p, { 48, 52, 55, 59, 62, 64, 67, 71 }, 3.f, 1.f); });
+        std::printf ("BUSY PATCH %.1f%%\n", busy / 4.0 * 100.0);
+        for (float drv : { 0.f, 0.3f })
+        {
+            const double el = timeIt ([&] { auto p = fresh(); for (int l = 0; l < 3; ++l) { setP (*p, laneId (l, "engine"), 16.f); setP (*p, laneId (l, "drive"), drv); }
+                                            render (*p, { 60 }, 4.f, 0.f); });
+            std::printf ("3 lanes Noise, drive %.1f: %.2f%%\n", drv, el / 4.0 * 100.0);
+        }
+    }
+    if (mode == "prof")
+    {   // short run for callgrind: engine argv[2] on three lanes, sends A/B, drive, 4 poly LFOs and 4 attractors routed
+        const int e = argc > 2 ? String (argv[2]).getIntValue() : 1;
+        auto p = fresh();
+        for (int l = 0; l < 3; ++l) { setP (*p, laneId (l, "engine"), (float) e); setP (*p, laneId (l, "fx1"), -6.f); setP (*p, laneId (l, "fx2"), -9.f); setP (*p, laneId (l, "drive"), 0.3f); }
+        setP (*p, "m_limon", 1);
+        for (int i = 0; i < 4; ++i) { setP (*p, slotId (i, "src"), (float) (S_Lfo1 + i)); setP (*p, slotId (i, "dst"), (float) (kDestLaneBase + LD_Cut + (i % 3) * LD_Count)); setP (*p, slotId (i, "amt"), 0.2f); setP (*p, lfoId (i, "mode"), 1); }
+        for (int i = 4; i < 8; ++i) { setP (*p, slotId (i, "src"), (float) (S_Attr1 + i - 4)); setP (*p, slotId (i, "dst"), (float) (kDestLaneBase + LD_M1 + (i % 3) * LD_Count)); setP (*p, slotId (i, "amt"), 0.2f); }
+        render (*p, { 48, 55, 60, 64 }, 0.6f, 0.f);
+    }
+    if (mode == "duffalias")
+    {   // Duffing driven by square / saw at a high note: how far the 1-20 kHz spectrum at 48 kHz is from the same
+        // patch rendered at 192 kHz (where aliasing cannot reach the audible band), in dB per third octave
+        for (int dw : { 1, 3 })
+            for (int note : { 84, 96 })
+            {
+                Shape sh[2];
+                for (int r = 0; r < 2; ++r)
+                {
+                    const double rate = r == 0 ? 48000.0 : 192000.0;
+                    auto p = freshAt (rate, true);
+                    setP (*p, laneId (0, "engine"), 2.f); setP (*p, laneId (1, "engine"), 0.f); setP (*p, laneId (2, "engine"), 0.f);
+                    setP (*p, engId (0, 2, "drive"), (float) dw); setP (*p, engId (0, 2, "gamma"), argc > 2 ? String (argv[2]).getFloatValue() : 0.8f);
+                    auto x = renderMono (*p, rate, { note }, 4.f);
+                    const int skip = (int) (0.5 * rate);
+                    auto P = powerSpectrum (x, rate, skip);
+                    const double tot = bandPowerDb (P, rate, 20, 20000);
+                    double fq = 1000.0;
+                    for (int b = 0; b < 13; ++b, fq *= std::pow (2.0, 1.0 / 3.0)) sh[r].band[b] = bandPowerDb (P, rate, fq, fq * std::pow (2.0, 1.0 / 3.0)) - tot;
+                }
+                std::printf ("Duffing drive %s note %d: 48 vs 192 kHz %.2f dB\n", dw == 1 ? "Square" : "Saw   ", note, shapeDistance (sh[0], sh[1]));
+            }
+    }
     if (mode == "cpu")
     {
         for (int e = 1; e <= kNumEngines; ++e)
@@ -496,7 +549,12 @@ int main (int argc, char** argv)
                 if (auto* m = dynamic_cast<MasterPage*> (c)) return m;
                 for (auto* ch : c->getChildren()) if (auto* m = find (ch)) return m;
                 return nullptr; };
-            if (auto* mp = find (ed.get())) { setP (*p, "dl_on", 1); mp->setView (2); snap ("deluge"); mp->setView (0); }
+            if (auto* mp = find (ed.get()))
+            {
+                setP (*p, fxId (0, 1, "type"), FX_Chorus); setP (*p, fxId (1, 1, "type"), FX_FreqShift); setP (*p, fxId (2, 0, "type"), FX_Grain);
+                setP (*p, fxId (kInsertChain, 0, "type"), FX_Compressor); setP (*p, fxId (kInsertChain, 1, "type"), FX_Stutter);
+                mp->setView (1); snap ("fx"); mp->setView (0);
+            }
         }
         ce->testOverlay (0); snap ("browser"); ce->testOverlay (-1);
         ce->testOverlay (1); snap ("save"); ce->testOverlay (-1);
@@ -508,7 +566,7 @@ int main (int argc, char** argv)
         auto p = fresh();
         setP (*p, laneId (0, "engine"), 13.f); setP (*p, laneId (1, "engine"), 14.f); setP (*p, laneId (2, "engine"), 15.f);
         setP (*p, engId (1, 14, "map"), 6.f); setP (*p, engId (2, 15, "model"), 1.f);
-        setP (*p, fxId (0, 1, "type"), 7.f); setP (*p, fxId (1, 1, "type"), 10.f); setP (*p, fxId (2, 0, "type"), 12.f);
+        setP (*p, fxId (0, 1, "type"), (float) FX_Diffuse); setP (*p, fxId (1, 1, "type"), (float) FX_NoiseSynth); setP (*p, fxId (2, 0, "type"), (float) FX_Squiz);
         for (int i = 0; i < 4; ++i) setP (*p, attrId (i, "type"), (float) (5 + i * 2));
         setP (*p, laneId (0, "fx1"), -6.f); setP (*p, laneId (1, "fx2"), -6.f);
         render (*p, { 48, 55, 60, 64 }, 1.0f, 0.0f);
@@ -547,16 +605,18 @@ int main (int argc, char** argv)
         for (int t = 1; t < kNumFxTypes; ++t)
             run ((String ("FX A slot1 ") + kFxTypeNames[t]).toRawUTF8(), [t] (CaosmoProcessor& p) {
                 setP (p, fxId (0, 0, "type"), (float) t); setP (p, laneId (0, "fx1"), 0.f); setP (p, "macro1", 1.f); });
-        run ("FX chain delay>reverb>granular freeze", [] (CaosmoProcessor& p) {
-            setP (p, fxId (1, 0, "type"), 2); setP (p, fxId (1, 1, "type"), 1); setP (p, fxId (1, 2, "type"), 4); setP (p, fxId (1, 2, "opt"), 1);
+        run ("FX chain delay>reverb>grain", [] (CaosmoProcessor& p) {
+            setP (p, fxId (1, 0, "type"), FX_Delay); setP (p, fxId (1, 1, "type"), FX_Reverb); setP (p, fxId (1, 2, "type"), FX_Grain);
             setP (p, laneId (0, "fx2"), -6.f); });
+        for (int t = 1; t < kNumFxTypes; ++t)
+            run ((String ("INSERT slot1 ") + kFxTypeNames[t]).toRawUTF8(), [t] (CaosmoProcessor& p) { setP (p, fxId (kInsertChain, 0, "type"), (float) t); });
         run ("master sat tube x4 + comp", [] (CaosmoProcessor& p) {
             setP (p, "m_satdrive", 0.7f); setP (p, "m_satflav", 1); setP (p, "m_satos", 2); setP (p, "m_thr", -30.f); setP (p, "m_ratio", 6.f); setP (p, "m_cgain", 6.f); setP (p, "m_glue", 0.5f); });
         auto r = run ("limiter -3 dBTP on hot stack", [] (CaosmoProcessor& p) {
             setP (p, laneId (1, "engine"), 2); setP (p, laneId (2, "engine"), 12); setP (p, "out_gain", 0.f); setP (p, "m_limon", 1); setP (p, "m_ceil", -3.f);
             for (int l = 0; l < 3; ++l) setP (p, laneId (l, "level"), 9.f); }, { 48, 55, 60, 64 });
         std::printf ("   -> limiter peak %.3f (ceiling %.3f)\n", r.peak, std::pow (10.f, -3.f / 20.f));
-        run ("lane env = VENV 3 (gates) sustain-loop", [] (CaosmoProcessor& p) { setP (p, laneId (0, "emode"), 3); setP (p, laneId (0, "evsrc"), 2); setP (p, laneId (0, "esub"), 2); setP (p, laneId (0, "evtime"), 0.5f); });
+        run ("lane env = VENV 2 sustain-loop", [] (CaosmoProcessor& p) { p.setShape (1, factoryShape (22), factoryShapeName (22)); setP (p, laneId (0, "emode"), 3); setP (p, laneId (0, "evsrc"), 1); setP (p, laneId (0, "esub"), 2); setP (p, laneId (0, "evtime"), 0.5f); });
         run ("VENV1 poly -> cutoff", [] (CaosmoProcessor& p) { setP (p, laneId (0, "cut"), 300.f);
             setP (p, slotId (0, "src"), (float) S_Venv1); setP (p, slotId (0, "dst"), (float) (kDestLaneBase + LD_Cut)); setP (p, slotId (0, "amt"), 0.6f); });
         run ("VENV2 global, host sync", [] (CaosmoProcessor& p) { setP (p, venvId (1, "voicing"), 0); setP (p, venvId (1, "sync"), 1);
@@ -566,9 +626,9 @@ int main (int argc, char** argv)
                 setP (p, attrId (0, "type"), (float) t); setP (p, attrId (0, "rate"), 3.f);
                 setP (p, slotId (0, "src"), (float) S_Attr1); setP (p, slotId (0, "dst"), (float) (kDestLaneBase + LD_Pitch)); setP (p, slotId (0, "amt"), 0.05f);
                 setP (p, slotId (1, "src"), (float) S_Attr1); setP (p, slotId (1, "dst"), (float) (kDestLaneBase + LD_M1)); setP (p, slotId (1, "amt"), 0.3f); });
-        run ("attractor poly + LFO Oct link pendulum", [] (CaosmoProcessor& p) {
-            setP (p, attrId (1, "mode"), 1); setP (p, lfoId (0, "link"), 3); setP (p, lfoId (0, "linkrel"), 3);
-            for (int i = 0; i < 4; ++i) { setP (p, slotId (i, "src"), (float) (S_Lfo1 + i * 2)); setP (p, slotId (i, "dst"), (float) (kDestLaneBase + LD_Cut)); setP (p, slotId (i, "amt"), 0.1f); }
+        run ("attractor poly + LFO Quad link pendulum", [] (CaosmoProcessor& p) {
+            setP (p, attrId (1, "mode"), 1); setP (p, lfoId (0, "link"), 2); setP (p, lfoId (0, "linkrel"), 3);
+            for (int i = 0; i < 4; ++i) { setP (p, slotId (i, "src"), (float) (S_Lfo1 + i)); setP (p, slotId (i, "dst"), (float) (kDestLaneBase + LD_Cut)); setP (p, slotId (i, "amt"), 0.1f); }
             setP (p, slotId (5, "src"), (float) (S_Attr1 + 1)); setP (p, slotId (5, "dst"), (float) (kDestLaneBase + LD_Res)); setP (p, slotId (5, "amt"), 0.3f); }, { 50, 57, 62 });
         run ("loop lock perlin, fade-in, jitter", [] (CaosmoProcessor& p) {
             setP (p, "lfo_loop", 1); setP (p, "lfo_looplen", 0.3f); setP (p, lfoId (2, "wave"), 7); setP (p, lfoId (2, "rate"), 5.f);
@@ -639,103 +699,116 @@ int main (int argc, char** argv)
             std::printf ("demo %s\n", all[i].name.toRawUTF8());
         }
     }
-    if (mode == "delugegain")
-    {
+    if (mode == "delaytimes")
+    {   // echo time of the free-running Deluge delay per RATE menu value, and the menu value delugeDelayRateFor picks
+        for (int m : { 0, 10, 20, 25, 30, 40, 50 })
+        {
+            FxSlot sl; sl.prepare (48000.f); sl.setType (FX_Delay);
+            float p[kFxParams] = { m / 50.f, 0.3f, 0.f, 0.f, 0.f, 1.f };
+            std::vector<float> L (96000, 0.f), R (96000, 0.f);
+            for (int i = 100; i < 340; ++i) L[(size_t) i] = R[(size_t) i] = 0.5f * std::sin (6.2831853f * 1000.f * (i - 100) / 48000.f);
+            for (int pos = 0; pos < 96000; pos += 16) sl.process (L.data() + pos, R.data() + pos, 16, p, 0, false, false, false, 120.0, false);
+            float mx = 0; for (float v : L) mx = std::max (mx, std::fabs (v));
+            int at = -1; for (int i = 0; i < 96000; ++i) if (std::fabs (L[(size_t) i]) > 0.3f * mx) { at = i; break; }
+            std::printf ("rate %2d: echo at %.1f ms (peak %.3f)\n", m, (at - 100) / 48.0, mx);
+        }
+        for (float ms : { 30.f, 125.f, 250.f, 500.f, 1000.f, 2000.f }) std::printf ("%.0f ms -> menu %.2f\n", ms, delugeDelayRateFor (ms));
+    }
+    if (mode == "fxgain")
+    {   // gain of every slot type at its defaults, on a send (wet) and on the INSERT chain (pink-ish noise, -18 dBFS)
+        for (int t = 1; t < kNumFxTypes; ++t)
+            for (int ins = 0; ins < (t == FX_Reverb ? 6 : 2); ++ins)
+            {
+                const int mode = t == FX_Reverb ? ins / 2 : 0;
+                FxSlot sl; sl.prepare (48000.f); sl.setType (t);
+                float p[kFxParams]; for (int k = 0; k < kFxParams; ++k) p[k] = fxParamDefault (t, k);
+                if (t == FX_Stutter) p[kFxParams - 1] = 1.f;
+                const int N = 48000 * 3; std::vector<float> L ((size_t) N), R ((size_t) N); Rng rg; rg.seed (3u); float lp = 0;
+                for (int i = 0; i < N; ++i) { lp += (rg.bi() - lp) * 0.3f; L[(size_t) i] = R[(size_t) i] = lp * 0.25f; }
+                const auto dry = L;
+                for (int pos = 0; pos < N; pos += 16) sl.process (L.data() + pos, R.data() + pos, 16, p, mode, false, false, (ins & 1) == 1, 120.0, false);
+                double a = 0, b = 0; int nans = 0;
+                for (int i = N / 3; i < N; ++i) { a += dry[(size_t) i] * dry[(size_t) i]; if (! std::isfinite (L[(size_t) i])) ++nans; else b += L[(size_t) i] * L[(size_t) i]; }
+                std::printf ("%-13s %-6s mode %d gain %+6.1f dB nans %d\n", kFxTypeNames[t], (ins & 1) ? "insert" : "send", mode, 10.0 * std::log10 ((b + 1e-20) / a), nans);
+            }
+    }
+    if (mode == "compcal")
+    {   // Compressor slot with threshold 0 (no compression) must leave the level unchanged
         for (float amp : { 0.05f, 0.2f, 0.5f })
         {
-            DelugeRack rack; rack.prepare (48000.0); DelugeParams dp; dp.on = true;
-            std::vector<float> l (48000), r (48000), l0, r0;
+            FxSlot sl; sl.prepare (48000.f); sl.setType (FX_Compressor);
+            float p[kFxParams] = { 0.f, 0.5f, 0.5f, 0.5f, 0.f, 1.f };
+            std::vector<float> l (48000), r (48000);
             for (int i = 0; i < 48000; ++i) l[(size_t) i] = r[(size_t) i] = amp * std::sin (6.2831853f * 220.f * i / 48000.f);
-            l0 = l; r0 = r;
-            for (int pos = 0; pos < 48000; pos += 256) rack.process (l.data() + pos, r.data() + pos, std::min (256, 48000 - pos), dp, 120.0);
+            const auto l0 = l;
+            for (int pos = 0; pos < 48000; pos += 16) sl.process (l.data() + pos, r.data() + pos, 16, p, 0, false, false, true, 120.0, false);
             double a = 0, b = 0; for (int i = 24000; i < 48000; ++i) { a += l0[(size_t) i] * l0[(size_t) i]; b += l[(size_t) i] * l[(size_t) i]; }
-            std::printf ("neutral rack gain at amp %.2f: %.4f (%.2f dB)\n", amp, std::sqrt (b / a), 10.0 * std::log10 (b / a));
+            std::printf ("compressor thr 0 gain at amp %.2f: %.2f dB\n", amp, 10.0 * std::log10 (b / a));
         }
     }
-    if (mode == "deluge")
-    {
-        auto base = [] (CaosmoProcessor& p) { setP (p, "dl_on", 1); };
-        auto run = [&] (const char* name, std::function<void (CaosmoProcessor&)> setup, std::vector<int> notes = { 57 }, float hold = 1.0f, float rel = 1.5f)
-        {
-            auto p = fresh(); base (*p); setup (*p);
-            std::vector<float> L, R;
-            auto t0 = std::chrono::steady_clock::now();
-            auto r = render (*p, notes, hold, rel, &L, &R);
-            const double el = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-            double tail = 0; const size_t a = (size_t) ((hold + 0.6f) * 48000.f); for (size_t i = a; i < L.size(); ++i) tail += L[i] * L[i];
-            std::printf ("%-34s rms %6.3f peak %6.3f tail %8.4f nans %d  cpu %4.1f%%\n", name, r.rms, r.peak, std::sqrt (tail / std::max<size_t> (1, L.size() - a)), r.nans, el / (hold + rel) * 100.0);
-            return std::make_pair (L, R);
-        };
-        run ("bypass (dl_on=0)", [] (CaosmoProcessor& p) { setP (p, "dl_on", 0); });
-        run ("on, all neutral", [] (CaosmoProcessor&) {});
-        const char* mods[] = { "", "Flanger", "Chorus", "Phaser", "Stereo Chorus", "Warble", "Dimension", "Grain" };
-        for (int m = 1; m <= 7; ++m)
-            run ((String ("mod ") + mods[m]).toRawUTF8(), [m] (CaosmoProcessor& p) { setP (p, "dl_modtype", (float) m); setP (p, "dl_moddepth", 40.f); setP (p, "dl_modfb", 30.f); });
-        run ("EQ bass +20 treble -20", [] (CaosmoProcessor& p) { setP (p, "dl_bass", 20.f); setP (p, "dl_treble", -20.f); });
-        run ("decimation 35", [] (CaosmoProcessor& p) { setP (p, "dl_srr", 35.f); });
-        run ("bitcrush 40", [] (CaosmoProcessor& p) { setP (p, "dl_crush", 40.f); });
-        run ("saturation 8", [] (CaosmoProcessor& p) { setP (p, "dl_sat", 8.f); });
-        run ("delay digital 1/16", [] (CaosmoProcessor& p) { setP (p, "dl_dlyamt", 30.f); });
-        run ("delay analog free", [] (CaosmoProcessor& p) { setP (p, "dl_dlyamt", 35.f); setP (p, "dl_dlysync", 0); setP (p, "dl_dlyanalog", 1); });
-        for (int m = 0; m < 3; ++m)
-            run ((String ("reverb model ") + String (m)).toRawUTF8(), [m] (CaosmoProcessor& p) { setP (p, "dl_rvbmodel", (float) m); setP (p, "dl_rvbamt", 35.f); setP (p, "dl_rvbroom", 40.f); });
-        run ("compressor thr 40 ratio 40", [] (CaosmoProcessor& p) { setP (p, "dl_cmpthr", 40.f); setP (p, "dl_cmpratio", 40.f); }, { 48, 55, 60, 64 });
-        run ("stutter quantized", [] (CaosmoProcessor& p) { setP (p, "dl_stutter", 1); });
-        run ("everything at once", [] (CaosmoProcessor& p) {
-            setP (p, "dl_modtype", 5); setP (p, "dl_moddepth", 35.f); setP (p, "dl_bass", 10.f); setP (p, "dl_srr", 20.f); setP (p, "dl_crush", 25.f); setP (p, "dl_sat", 5.f);
-            setP (p, "dl_dlyamt", 30.f); setP (p, "dl_dlyanalog", 1); setP (p, "dl_rvbmodel", 1); setP (p, "dl_rvbamt", 30.f); setP (p, "dl_cmpthr", 30.f); }, { 48, 55, 60, 64 });
-        {   // delay timing: an impulse through a 1/16 synced delay at 120 BPM should repeat after 125 ms
-            auto p = fresh(); setP (*p, "dl_on", 1); setP (*p, "dl_dlyamt", 30.f); setP (*p, "dl_dlysync", 6); setP (*p, "dl_dlypp", 0);
-            setP (*p, laneId (0, "esub"), 1); setP (*p, laneId (0, "esus"), 0.f); setP (*p, laneId (0, "edec"), 15.f); setP (*p, laneId (0, "eatt"), 0.3f);
-            std::vector<float> L, R; render (*p, { 69 }, 0.05f, 1.0f, &L, &R);
-            // find the first two energy bursts
-            std::vector<float> env (L.size() / 240 + 1, 0.f);
-            for (size_t i = 0; i < L.size(); ++i) env[i / 240] = std::max (env[i / 240], std::fabs (L[i]) + std::fabs (R[i]));
-            std::printf ("delay 1/16 @120 BPM, burst starts (ms):");
-            bool in = false; int cnt = 0;
-            for (size_t b = 0; b < env.size() && cnt < 8; ++b) { const bool on = env[b] > 0.01f; if (on && ! in) { std::printf (" %.0f", b * 5.0); ++cnt; } in = on; }
-            std::printf ("  (expect spacing 125)\n");
-        }
-        {   // stutter loop length: quantized at the default knob should repeat 1/16 notes (125 ms at 120 BPM)
-            auto p = fresh(); setP (*p, "dl_on", 1);
-            setP (*p, laneId (0, "esub"), 1); setP (*p, laneId (0, "esus"), 0.f); setP (*p, laneId (0, "edec"), 15.f); setP (*p, laneId (0, "eatt"), 0.3f);
-            const int bs = 256; AudioBuffer<float> buf (2, bs); MidiBuffer mb; std::vector<float> L;
-            for (int pos = 0; pos < 48000; pos += bs)
+    if (mode == "fxalias")
+    {   // Ring Mod (3.5 kHz carrier) and Freq Shift (+2 kHz) fed 9 kHz + 22.5 kHz tones. The upper products of the
+        // 22.5 kHz tone lie above Nyquist: they must vanish, not fold back. Reported: audible (20 Hz - 18 kHz) energy
+        // away from the wanted partials, relative to them, for 0.7 (plain) and 0.8 (anti-aliased).
+        const double sr = 48000.0; const int N = 48000 * 2;
+        for (int t : { (int) FX_RingMod, (int) FX_FreqShift })
+            for (int fix = 0; fix < 2; ++fix)
             {
-                mb.clear();
-                if (pos == 0) mb.addEvent (MidiMessage::noteOn (1, 69, (uint8) 110), 0);
-                if (pos == 0) setP (*p, "dl_stutter", 1);
-                p->processBlock (buf, mb);
-                for (int i = 0; i < bs; ++i) L.push_back (std::fabs (buf.getSample (0, i)));
+                FxSlot sl; sl.prepare ((float) sr); sl.setType (t);
+                sl.rm.oversample = fix == 1; sl.fs.antiAlias = fix == 1;
+                float p[kFxParams] = { 0.f, 0.f, 1.f, 0.5f, 0.5f, 0.5f };   // Freq Shift: knob at 0 = +2 kHz (upward)
+                if (t == FX_RingMod) { p[0] = (float) (std::log (3500.0) / std::log (4000.0)); p[1] = 1.f; }
+                std::vector<float> L ((size_t) N), R ((size_t) N);
+                for (int i = 0; i < N; ++i) L[(size_t) i] = R[(size_t) i] = (float) (0.25 * std::sin (2 * M_PI * 9000.0 * i / sr) + 0.25 * std::sin (2 * M_PI * 22500.0 * i / sr));
+                for (int pos = 0; pos < N; pos += 16) sl.process (L.data() + pos, R.data() + pos, 16, p, 0, false, false, false, 120.0, false);
+                auto P = powerSpectrum (L, sr, 4800);
+                std::vector<double> want = t == FX_RingMod ? std::vector<double> { 5500, 12500, 19000 } : std::vector<double> { 11000 };   // ring: 22.5k + 3.5k = 26k must not fold to 22k
+                double good = 0; for (double e : want) good += std::pow (10.0, bandPowerDb (P, sr, e - 80, e + 80) / 10.0);
+                // everything that is neither a wanted partial nor the shifter's (unchanged) image leakage below the input tones
+                double aud = std::pow (10.0, bandPowerDb (P, sr, 20, 24000) / 10.0);
+                for (double e : want) aud -= std::pow (10.0, bandPowerDb (P, sr, e - 80, e + 80) / 10.0);
+                if (t == FX_FreqShift) for (double e : { 7000.0, 20500.0 }) aud -= std::pow (10.0, bandPowerDb (P, sr, e - 80, e + 80) / 10.0);
+                if (argc > 2) { std::vector<std::pair<double, int>> pk; for (size_t k = 1; k < P.size(); ++k) pk.push_back ({ P[k], (int) k }); std::sort (pk.rbegin(), pk.rend());
+                                for (int q = 0; q < 6; ++q) std::printf ("   peak %.0f Hz %.1f dB\n", pk[(size_t) q].second * sr / ((P.size() - 1) * 2.0), 10 * std::log10 (pk[(size_t) q].first)); }
+                std::printf ("%-10s %s: aliased energy %6.1f dB below the wanted partials\n", kFxTypeNames[t], fix ? "0.8" : "0.7", -10.0 * std::log10 (std::max (aud, 1e-30) / good));
             }
-            std::vector<float> env (L.size() / 240 + 1, 0.f);
-            for (size_t i = 0; i < L.size(); ++i) env[i / 240] = std::max (env[i / 240], L[i]);
-            std::printf ("stutter @120 BPM, burst starts (ms):");
-            bool in = false; int cnt = 0;
-            for (size_t b = 0; b < env.size() && cnt < 8; ++b) { const bool on = env[b] > 0.01f; if (on && ! in) { std::printf (" %.0f", b * 5.0); ++cnt; } in = on; }
-            std::printf ("\n");
-        }
     }
-    if (mode == "delugedemos")
-    {
-        struct D { const char* preset; const char* file; std::vector<std::pair<const char*, float>> set; std::vector<int> notes; float hold; };
-        std::vector<D> demos = {
-            { "Glass Synchrony", "deluge_warble_mutable", { { "dl_modtype", 5 }, { "dl_moddepth", 35 }, { "dl_rvbmodel", 1 }, { "dl_rvbamt", 32 }, { "dl_rvbroom", 40 } }, { 48, 55, 60, 64 }, 6.f },
-            { "Gear Bass", "deluge_analog_delay_bitcrush", { { "dl_crush", 30 }, { "dl_dlyamt", 30 }, { "dl_dlyanalog", 1 }, { "dl_dlysync", 5 }, { "dl_sat", 4 } }, { 36 }, 3.f },
-            { "Hyphae", "deluge_dimension_digital_reverb", { { "dl_modtype", 6 }, { "dl_moddepth", 30 }, { "dl_rvbmodel", 2 }, { "dl_rvbamt", 30 }, { "dl_cmpthr", 25 } }, { 48, 55, 60, 67 }, 7.f },
-            { "Klock Tower", "deluge_stutter_decimation", { { "dl_stutter", 1 }, { "dl_srr", 25 }, { "dl_dlyamt", 22 } }, { 45, 52 }, 5.f },
-            { "Pressure Front", "deluge_grain_freeverb", { { "dl_modtype", 7 }, { "dl_moddepth", 30 }, { "dl_rvbamt", 30 } }, { 48, 55, 60, 64 }, 7.f },
-        };
-        auto probe = fresh(); PresetManager pm0 (*probe);
-        for (auto& d : demos)
+    if (mode == "migrate")
+    {   // a 0.7-style state: LFO 6 and VENV 3 routed, a Deluge rack with chorus + reverb, 20 routes, the 0.7 FX types
+        auto p = fresh();
+        ValueTree st ("CAOSMO");
+        auto P = [&] (const String& id, float v) { ValueTree c ("PARAM"); c.setProperty ("id", id, nullptr); c.setProperty ("value", v, nullptr); st.appendChild (c, nullptr); };
+        P ("L1_engine", 3); P ("LFO6_rate", 3.3f); P ("LFO6_wave", 7); P ("VENV3_time", 4.5f); P ("TRIG4_action", 1); P ("TRIG4_rate", 7.f);
+        P ("L1_emode", 3); P ("L1_evsrc", 2);
+        // 0.7 sources: LFO 6 = 6, VENV 3 = 11, Velocity = 20; 0.7 dests: L1 Cutoff = 3, LFO6 Rate = 76+5 ... built from names
+        P ("S1_src", 6); P ("S1_dst", 3); P ("S1_amt", 0.4f);
+        P ("S2_src", 11); P ("S2_dst", 5); P ("S2_amt", -0.3f);
+        for (int i = 3; i <= 20; ++i) { P ("S" + String (i) + "_src", 20); P ("S" + String (i) + "_dst", 1 + (i % 25)); P ("S" + String (i) + "_amt", 0.01f * i); }
+        P ("FXA1_type", 1); P ("FXA1_p1", 0.7f); P ("FXA1_p5", 0.6f); P ("FXB1_type", 2); P ("FXB1_p1", 0.5f); P ("FXC2_type", 9); P ("FXC2_p4", 0.9f);
+        P ("dl_on", 1); P ("dl_modtype", 2); P ("dl_moddepth", 30); P ("dl_rvbamt", 25); P ("dl_rvbmodel", 2);
+        ValueTree vs ("VENVSHAPES"); for (int i = 0; i < 4; ++i) { ValueTree c ("SHAPE"); c.setProperty ("name", "shape" + String (i), nullptr); c.setProperty ("pts", factoryShape (i * 10).toString(), nullptr); vs.appendChild (c, nullptr); }
+        st.appendChild (vs, nullptr);
+        std::unique_ptr<XmlElement> x (st.createXml()); MemoryBlock mb; AudioProcessor::copyXmlToBinary (*x, mb);
+        p->setStateInformation (mb.getData(), (int) mb.getSize());
+        const auto sn = sourceNames(), dn = destNames();
+        for (int s = 0; s < kNumSlots; ++s)
         {
-            int idx = -1; for (int i = 0; i < pm0.all().size(); ++i) if (pm0.all()[i].name == d.preset) idx = i;
-            auto p = fresh(); PresetManager pm (*p); pm.load (idx); p->prepareToPlay (48000.0, 256);
-            setP (*p, "dl_on", 1); for (auto& kv : d.set) setP (*p, kv.first, kv.second);
-            std::vector<float> L, R; auto r = render (*p, d.notes, d.hold, 3.f, &L, &R);
-            writeWav (outDir.getChildFile (String (d.file) + ".wav"), L, R);
-            std::printf ("%-32s from '%s': rms %.3f peak %.3f nans %d\n", d.file, d.preset, r.rms, r.peak, r.nans);
+            const int a = roundToInt (p->apvts.getRawParameterValue (slotId (s, "src"))->load()), d = roundToInt (p->apvts.getRawParameterValue (slotId (s, "dst"))->load());
+            if (a > 0) std::printf ("route %2d: %-12s > %-18s %.2f\n", s + 1, sn[a].toRawUTF8(), dn[d].toRawUTF8(), p->apvts.getRawParameterValue (slotId (s, "amt"))->load());
         }
+        auto v = [&] (const String& id) { return p->apvts.getRawParameterValue (id)->load(); };
+        std::printf ("LFO? rate: LFO1 %.2f LFO2 %.2f; VENV1 time %.2f VENV2 %.2f; L1 evsrc %.0f; TRIG1 action %.0f rate %.1f\n",
+                     v ("LFO1_rate"), v ("LFO2_rate"), v ("VENV1_time"), v ("VENV2_time"), v ("L1_evsrc"), v ("TRIG1_action"), v ("TRIG1_rate"));
+        for (int b = 0; b < kNumChains; ++b) for (int s = 0; s < kSlotsPerBus; ++s)
+        {
+            const int t = roundToInt (v (fxId (b, s, "type")));
+            if (t) std::printf ("FX %s%d: %-13s p = %.2f %.2f %.2f %.2f %.2f %.2f mode %.0f\n", chainName (b).toRawUTF8(), s + 1, kFxTypeNames[t],
+                                v (fxId (b, s, "p1")), v (fxId (b, s, "p2")), v (fxId (b, s, "p3")), v (fxId (b, s, "p4")), v (fxId (b, s, "p5")), v (fxId (b, s, "p6")), v (fxId (b, s, "mode")));
+        }
+        std::printf ("VENV shapes: '%s', '%s'; schema %d\n", p->venvTree (0).getProperty ("name").toString().toRawUTF8(), p->venvTree (1).getProperty ("name").toString().toRawUTF8(),
+                     (int) p->apvts.state.getProperty ("schema"));
+        auto r = render (*p, { 57 }, 1.f, 0.5f);
+        std::printf ("renders: rms %.3f nans %d\n", r.rms, r.nans);
     }
     return 0;
 }

@@ -112,32 +112,85 @@ const std::vector<EngineSpec>& engineSpecs()
 StringArray engineNames() { StringArray s; for (auto& e : engineSpecs()) s.add (e.name); return s; }
 
 //==============================================================================
-const char* const kFxTypeNames[] = { "Empty", "Reverb", "Delay", "Freq Shift", "Granular", "Howl", "Ring Mod",
-                                     "Diffuse", "Mag Noise", "Rand Comb", "Noise Synth", "Wave Loss", "Squiz" };
-int fxParamCount (int t) { static const int n[] = { 0, 5, 5, 3, 5, 5, 2, 3, 3, 4, 3, 3, 3 }; return n[jlimit (0, kNumFxTypes - 1, t)]; }
-const char* fxParamName (int t, int k)
+namespace
 {
-    static const char* n[kNumFxTypes][5] = { { "", "", "", "", "" }, { "Size", "Damp", "Pre", "Mod", "Level" }, { "Time", "FB", "Damp", "Wobble", "Level" },
-                                   { "Shift", "FB", "Level", "", "" }, { "Size", "Density", "Scatter", "Pitch", "Level" },
-                                   { "Freq", "FB", "Damp", "Drive", "Level" }, { "Freq", "Level", "", "", "" },
-                                   { "Amount", "Rate", "Level", "", "" }, { "Amount", "Smooth", "Level", "", "" }, { "Density", "Rate", "Smear", "Level", "" },
-                                   { "Thresh", "Memory", "Level", "", "" }, { "Drop", "Burst", "Level", "", "" }, { "Ratio", "Cycles", "Level", "", "" } };
-    return n[jlimit (0, kNumFxTypes - 1, t)][jlimit (0, 4, k)];
+    struct FxDef
+    {
+        const char* name; bool deluge, wet;
+        const char* pn[kFxParams]; float def[kFxParams];
+        const char* opt[2];                        // chip text of the two option switches (null = unused)
+        const char* modeTitle; std::vector<const char*> modes;
+    };
+    // Deluge delay SYNC menu: index -> (Deluge SyncLevel, sync type 0 even / 1 triplet / 2 dotted)
+    const char* const kDelaySyncNames[] = { "Free", "2 bars", "1 bar", "1/2", "1/4", "1/4T", "1/4D", "1/8", "1/8T", "1/8D",
+                                            "1/16", "1/16T", "1/16D", "1/32", "1/64" };
+    const std::vector<FxDef>& fxDefs()
+    {
+        static const std::vector<FxDef> d = {
+            { "Empty", false, false, { "", "", "", "", "", "" }, { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.8f }, { nullptr, nullptr }, nullptr, {} },
+            // ---- Synthstrom Audible Deluge (values follow the Deluge's own 0-50 menu scale) ----
+            { "Reverb", true, true, { "Room", "Damp", "Width", "HPF", "LPF", "Level" }, { 0.6f, 0.5f, 1.f, 0.f, 1.f, 0.8f }, { nullptr, nullptr },
+              "Model", { "Freeverb", "Mutable", "Digital" } },
+            { "Delay", true, true, { "Rate", "Amount", "", "", "", "Level" }, { 0.5f, 0.45f, 0.f, 0.f, 0.f, 0.7f }, { "PING-PONG", "ANALOG" },
+              "Sync", { kDelaySyncNames, kDelaySyncNames + 15 } },
+            { "Grain", true, false, { "Size", "Mix", "Density", "Pitch Rnd", "", "Level" }, { 0.5f, 1.f, 0.5f, 0.f, 0.f, 0.8f }, { nullptr, nullptr }, nullptr, {} },
+            { "Chorus", true, false, { "Rate", "Depth", "", "Offset", "", "Level" }, { 0.5f, 0.5f, 0.f, 0.5f, 0.f, 1.f }, { nullptr, nullptr }, nullptr, {} },
+            { "Stereo Chorus", true, false, { "Rate", "Depth", "", "Offset", "", "Level" }, { 0.5f, 0.5f, 0.f, 0.5f, 0.f, 1.f }, { nullptr, nullptr }, nullptr, {} },
+            { "Flanger", true, false, { "Rate", "", "Feedback", "", "", "Level" }, { 0.4f, 0.5f, 0.5f, 0.5f, 0.f, 0.7f }, { nullptr, nullptr }, nullptr, {} },
+            { "Phaser", true, false, { "Rate", "Depth", "Feedback", "", "", "Level" }, { 0.4f, 0.5f, 0.4f, 0.5f, 0.f, 1.f }, { nullptr, nullptr }, nullptr, {} },
+            { "Warble", true, false, { "Rate", "Depth", "Feedback", "Offset", "", "Level" }, { 0.4f, 0.5f, 0.2f, 0.5f, 0.f, 0.55f }, { nullptr, nullptr }, nullptr, {} },
+            { "Dimension", true, false, { "Rate", "Depth", "", "Offset", "", "Level" }, { 0.5f, 0.5f, 0.f, 0.5f, 0.f, 0.75f }, { nullptr, nullptr }, nullptr, {} },
+            { "Bass/Treble", true, false, { "Bass", "Treble", "Bass F", "Treble F", "", "Level" }, { 0.5f, 0.5f, 0.5f, 0.5f, 0.f, 1.f }, { nullptr, nullptr }, nullptr, {} },
+            { "Lo-Fi", true, false, { "Decimate", "Bitcrush", "", "", "", "Level" }, { 0.3f, 0.f, 0.f, 0.f, 0.f, 1.f }, { nullptr, nullptr }, nullptr, {} },
+            { "Saturation", true, false, { "Amount", "", "", "", "", "Level" }, { 0.35f, 0.f, 0.f, 0.f, 0.f, 0.4f }, { nullptr, nullptr }, nullptr, {} },
+            { "Compressor", true, false, { "Threshold", "Ratio", "Attack", "Release", "SC HPF", "Blend" }, { 0.5f, 0.5f, 0.5f, 0.5f, 0.f, 1.f },
+              { nullptr, nullptr }, nullptr, {} },
+            { "Stutter", true, false, { "Rate", "", "", "", "", "Level" }, { 0.5f, 0.f, 0.f, 0.f, 0.f, 1.f }, { "HOLD", "REVERSE" },
+              "Mode", { "Quantised", "Free", "Quantised Ping-Pong", "Free Ping-Pong" } },
+            // ---- Caosmo ----
+            { "Freq Shift", false, true, { "Shift", "FB", "Level", "", "", "" }, { 0.6f, 0.3f, 0.8f, 0.5f, 0.5f, 0.5f }, { nullptr, nullptr }, nullptr, {} },
+            { "Howl", false, true, { "Freq", "FB", "Damp", "Drive", "Level", "" }, { 0.5f, 0.6f, 0.5f, 0.3f, 0.6f, 0.5f }, { nullptr, nullptr }, nullptr, {} },
+            { "Ring Mod", false, false, { "Freq", "Level", "", "", "", "" }, { 0.5f, 0.8f, 0.5f, 0.5f, 0.5f, 0.5f }, { nullptr, nullptr }, nullptr, {} },
+            { "Diffuse", false, false, { "Amount", "Rate", "Level", "", "", "" }, { 0.6f, 0.2f, 0.8f, 0.5f, 0.5f, 0.5f }, { "FREEZE", nullptr }, nullptr, {} },
+            { "Mag Noise", false, false, { "Amount", "Smooth", "Level", "", "", "" }, { 0.5f, 0.4f, 0.8f, 0.5f, 0.5f, 0.5f }, { nullptr, nullptr }, nullptr, {} },
+            { "Rand Comb", false, false, { "Density", "Rate", "Smear", "Level", "", "" }, { 0.4f, 0.25f, 0.3f, 0.8f, 0.5f, 0.5f }, { "FREEZE", nullptr }, nullptr, {} },
+            { "Noise Synth", false, false, { "Thresh", "Memory", "Level", "", "", "" }, { 0.35f, 0.4f, 0.8f, 0.5f, 0.5f, 0.5f }, { "STABLE", nullptr }, nullptr, {} },
+            { "Wave Loss", false, false, { "Drop", "Burst", "Level", "", "", "" }, { 0.3f, 0.2f, 0.8f, 0.5f, 0.5f, 0.5f }, { "REGULAR", nullptr }, nullptr, {} },
+            { "Squiz", false, false, { "Ratio", "Cycles", "Level", "", "", "" }, { 0.2f, 0.2f, 0.7f, 0.5f, 0.5f, 0.5f }, { nullptr, nullptr }, nullptr, {} },
+        };
+        jassert ((int) d.size() == kNumFxTypes);
+        return d;
+    }
+    const FxDef& fxDef (int t) { return fxDefs()[(size_t) jlimit (0, kNumFxTypes - 1, t)]; }
+    inline int menu50 (float v) { return roundToInt (jlimit (0.f, 1.f, v) * 50.f); }
 }
+
+const char* const kFxTypeNames[] = { "Empty", "Reverb", "Delay", "Grain", "Chorus", "Stereo Chorus", "Flanger", "Phaser", "Warble", "Dimension",
+                                     "Bass/Treble", "Lo-Fi", "Saturation", "Compressor", "Stutter",
+                                     "Freq Shift", "Howl", "Ring Mod", "Diffuse", "Mag Noise", "Rand Comb", "Noise Synth", "Wave Loss", "Squiz" };
+bool fxIsDeluge (int t) { return fxDef (t).deluge; }
+bool fxIsWet (int t) { return fxDef (t).wet; }
+int fxParamCount (int t) { int n = 0; for (int k = 0; k < kFxParams; ++k) if (*fxDef (t).pn[k]) n = k + 1; return n; }
+const char* fxParamName (int t, int k) { return fxDef (t).pn[jlimit (0, kFxParams - 1, k)]; }
+float fxParamDefault (int t, int k) { return fxDef (t).def[jlimit (0, kFxParams - 1, k)]; }
 float fxParamValue (int t, int k, float v)
 {
+    if (fxIsDeluge (t))
+    {   // Deluge menu values: 0..50, the Bass/Treble gains -25..25, Saturation 0..15; Level is plain gain
+        if (k == kFxParams - 1 && t != FX_Compressor) return v;
+        if (t == FX_BassTreble && k <= 1) return (float) (menu50 (v) - 25);
+        if (t == FX_Saturation && k == 0) return (float) roundToInt (jlimit (0.f, 1.f, v) * 15.f);
+        return (float) menu50 (v);
+    }
     switch (t)
     {
-        case 1: return k == 2 ? v * 200.f : v;
-        case 2: return k == 0 ? std::pow (2000.f, v) : (k == 1 ? v * 0.98f : v);
-        case 3: { if (k == 0) { float s = 2.f * v - 1.f; return s * s * s * 2000.f; } return v; }
-        case 4: return k == 0 ? 10.f * std::pow (50.f, v) : (k == 1 ? std::pow (40.f, v) : (k == 3 ? std::round (v * 48.f - 24.f) : v));
-        case 5: return k == 0 ? 40.f * std::pow (100.f, v) : (k == 1 ? v * 1.2f : v);
-        case 6: return k == 0 ? std::pow (4000.f, v) : v;
-        case 7: case 9: return k == 1 ? 0.05f * std::pow (400.f, v) : v;        // re-randomise rate 0.05-20 Hz
-        case 10: return k == 1 ? std::round (1.f + v * 15.f) : v;               // frames of memory
-        case 11: return k == 1 ? std::round (1.f + v * 15.f) : v;               // burst length in cycles
-        case 12: return k == 0 ? 1.f + v * 9.f : (k == 1 ? std::round (1.f + v * 9.f) : v);
+        case FX_FreqShift: { if (k == 0) { float s = 2.f * v - 1.f; return -s * s * s * 2000.f; } return v; }   // the knob's right half shifts down
+        case FX_Howl: return k == 0 ? 40.f * std::pow (100.f, v) : (k == 1 ? v * 1.2f : v);
+        case FX_RingMod: return k == 0 ? std::pow (4000.f, v) : v;
+        case FX_Diffuse: case FX_RandComb: return k == 1 ? 0.05f * std::pow (400.f, v) : v;        // re-randomise rate 0.05-20 Hz
+        case FX_NoiseSynth: return k == 1 ? std::round (1.f + v * 15.f) : v;                     // frames of memory
+        case FX_WaveLoss: return k == 1 ? std::round (1.f + v * 15.f) : v;                       // burst length in cycles
+        case FX_Squiz: return k == 0 ? 1.f + v * 9.f : (k == 1 ? std::round (1.f + v * 9.f) : v);
         default: return v;
     }
 }
@@ -146,29 +199,28 @@ String fxParamText (int t, int k, float v)
     const float x = fxParamValue (t, k, v);
     auto pct = [] (float a) { return String (roundToInt (a * 100.f)) + "%"; };
     auto hz = [] (float a) { return std::abs (a) >= 1000.f ? String (a / 1000.f, 2) + " kHz" : (std::abs (a) < 10.f ? String (a, 2) : String (roundToInt (a))) + " Hz"; };
+    if (fxIsDeluge (t))
+    {
+        if (k == kFxParams - 1 && t != FX_Compressor) return pct (v);
+        return String ((int) x);
+    }
     switch (t)
     {
-        case 1: return k == 2 ? String (roundToInt (x)) + " ms" : pct (x);
-        case 2: return k == 0 ? (x >= 1000.f ? String (x / 1000.f, 2) + " s" : String (roundToInt (x)) + " ms") : pct (k == 1 ? v : x);
-        case 3: return k == 0 ? hz (x) : pct (x);
-        case 4: return k == 0 ? String (roundToInt (x)) + " ms" : (k == 1 ? String (x, 1) + "/s" : (k == 3 ? String ((int) x) + " st" : pct (x)));
-        case 5: return k == 0 ? hz (x) : (k == 1 ? pct (v) : pct (x));
-        case 6: return k == 0 ? hz (x) : pct (x);
-        case 7: case 9: return k == 1 ? (x < 0.995f ? String (x, 2) + " Hz" : String (x, 1) + " Hz") : pct (x);
-        case 10: return k == 1 ? String ((int) x) + " fr" : pct (x);
-        case 11: return k == 1 ? String ((int) x) + " cyc" : pct (x);
-        case 12: return k == 0 ? String (x, 2) + "x" : (k == 1 ? String ((int) x) + " zc" : pct (x));
+        case FX_FreqShift: return k == 0 ? hz (x) : pct (x);
+        case FX_Howl: return k == 0 ? hz (x) : (k == 1 ? pct (v) : pct (x));
+        case FX_RingMod: return k == 0 ? hz (x) : pct (x);
+        case FX_Diffuse: case FX_RandComb: return k == 1 ? (x < 0.995f ? String (x, 2) + " Hz" : String (x, 1) + " Hz") : pct (x);
+        case FX_NoiseSynth: return k == 1 ? String ((int) x) + " fr" : pct (x);
+        case FX_WaveLoss: return k == 1 ? String ((int) x) + " cyc" : pct (x);
+        case FX_Squiz: return k == 0 ? String (x, 2) + "x" : (k == 1 ? String ((int) x) + " zc" : pct (x));
         default: return pct (v);
     }
 }
-const char* fxOptName (int t) { return t == 2 ? "Mode" : (t == 4 || t == 7 || t == 9 ? "Capture" : (t == 10 ? "Keep" : (t == 11 ? "Pattern" : nullptr))); }
-const char* fxOptLabel (int t, bool on)
-{
-    if (t == 2) return on ? "Ping-Pong" : "Stereo";
-    if (t == 10) return on ? "Stable" : "Unstable";
-    if (t == 11) return on ? "Regular" : "Random";
-    return on ? "Freeze" : "Live";
-}
+const char* fxOptName (int t) { return fxDef (t).opt[0]; }
+const char* fxOptLabel (int t, bool second) { return fxDef (t).opt[second ? 1 : 0]; }
+int fxModeCount (int t) { return (int) fxDef (t).modes.size(); }
+String fxModeName (int t, int m) { const auto& d = fxDef (t); return isPositiveAndBelow (m, (int) d.modes.size()) ? String (d.modes[(size_t) m]) : String(); }
+const char* fxModeTitle (int t) { return fxDef (t).modeTitle; }
 
 const char* const kAttrTypeNames[] = { "Lorenz", "Rossler", "Chua", "Duffing", "Sprott B",
                                        "Henon", "Latoocarfian", "Standard", "Gingerbread", "FitzHugh", "Lotka-Volterra", "ACT" };
@@ -208,7 +260,8 @@ static const char* laneDestName (int d)
                                        "FX1 Send", "FX2 Send", "FX3 Send", "EQ Morph" };
     return n[d];
 }
-static const char* kBusNames[] = { "A", "B", "C" };
+static const char* kBusNames[] = { "A", "B", "C", "I" };
+String chainName (int c) { return kBusNames[jlimit (0, kNumChains - 1, c)]; }
 
 StringArray destNames()
 {
@@ -223,7 +276,7 @@ StringArray destNames()
     s.add ("LFO Loop Len"); s.add ("Glide");
     for (auto* n : { "Master Low Gain", "Master Mid Gain", "Master High Gain", "Sat Drive", "Sat Mix", "Comp Thresh", "Master Width", "Output Gain" }) s.add (n);
     for (int b = 0; b < kNumBuses; ++b) s.add (String ("FX ") + kBusNames[b] + " Level");
-    for (int b = 0; b < kNumBuses; ++b) for (int sl = 0; sl < kSlotsPerBus; ++sl) for (int k = 0; k < kFxParams; ++k)
+    for (int b = 0; b < kNumChains; ++b) for (int sl = 0; sl < kSlotsPerBus; ++sl) for (int k = 0; k < kFxParams; ++k)
         s.add (String ("FX ") + kBusNames[b] + String (sl + 1) + " P" + String (k + 1));
     for (int i = 0; i < kNumTrig; ++i) s.add ("Trig" + String (i + 1) + " Rate");
     for (int i = 0; i < kNumTrig; ++i) s.add ("Trig" + String (i + 1) + " Prob");
@@ -318,7 +371,7 @@ String destParamId (int d, const std::function<int (int)>& engineOfLane)
     if (d < kDestFxParam) return busId (d - kDestBusLevel, "level");
     if (d >= kDestTrigProb) return trigId (d - kDestTrigProb, "prob");
     if (d >= kDestTrigRate) return trigId (d - kDestTrigRate, "rate");
-    const int i = d - kDestFxParam, b = i / (kSlotsPerBus * kFxParams), s = (i / kFxParams) % kSlotsPerBus, k = i % kFxParams;
+    const int i = d - kDestFxParam, b = i / (kSlotsPerBus * kFxParams), s = (i / kFxParams) % kSlotsPerBus, k = i % kFxParams;   // b: chain 0..3
     return fxId (b, s, ("p" + String (k + 1)).toRawUTF8());
 }
 
@@ -451,7 +504,7 @@ AudioProcessorValueTreeState::ParameterLayout createLayout()
         addF (*g, laneId (l, "vdrift"), P + "Vac Drift", 0.f, 1.f, 0.1f, 0.f, false, "%");
         addF (*g, laneId (l, "elrate"), P + "Env LFO Rate", 0.05f, 40.f, 2.f, 2.f, false, "Hz");
         addC (*g, laneId (l, "elshape"), P + "Env LFO Shape", { "Sine", "Triangle", "Saw Down", "Square", "Ramp Up" }, 0);
-        addC (*g, laneId (l, "evsrc"), P + "Env VENV Shape", { "VENV 1", "VENV 2", "VENV 3", "VENV 4" }, 0);
+        addC (*g, laneId (l, "evsrc"), P + "Env VENV Shape", { "VENV 1", "VENV 2" }, 0);
         addF (*g, laneId (l, "evtime"), P + "Env VENV Time", 0.01f, 30.f, 1.f, 2.f, false, "s");
         addC (*g, laneId (l, "lpg"), P + "LPG Mode", { "Amp", "Amp + Filt" }, 0);
         addB (*g, laneId (l, "eqon"), P + "EQ On", true);
@@ -501,7 +554,7 @@ AudioProcessorValueTreeState::ParameterLayout createLayout()
             addB (*g, lfoId (i, "retrig"), P + "Retrig", false);
             if ((i & 1) == 0)
             {
-                addC (*g, lfoId (i, "link"), P + "Link", i == 0 ? StringArray { "Off", "Dual", "Quad", "Oct" } : (i == 4 ? StringArray { "Off", "Dual", "Quad" } : StringArray { "Off", "Dual" }), 0);
+                addC (*g, lfoId (i, "link"), P + "Link", i == 0 ? StringArray { "Off", "Dual", "Quad" } : StringArray { "Off", "Dual" }, 0);
                 addC (*g, lfoId (i, "linkrel"), P + "Link Mode", { "Sync", "Phase", "Divide", "Pendulum", "Mirror" }, 1);
             }
             StringArray dn; for (int d = 0; d < kNumDists; ++d) dn.add (kDistNames[d]);
@@ -627,51 +680,25 @@ AudioProcessorValueTreeState::ParameterLayout createLayout()
         layout.add (std::move (g));
     }
 
-    // ---------------- DELUGE FX (effects from the Synthstrom Audible Deluge firmware, GPL-3.0) ----------------
-    {
-        auto g = std::make_unique<AudioProcessorParameterGroup> ("deluge", "Deluge FX", "|");
-        auto I = [&] (const char* id, const char* name, int mn, int mx, int def) { addF (*g, id, name, (float) mn, (float) mx, (float) def, 0.f, true); };
-        addB (*g, "dl_on", "Deluge FX On", false);
-        addC (*g, "dl_modtype", "Deluge Mod FX", { "Off", "Flanger", "Chorus", "Phaser", "Stereo Chorus", "Warble", "Dimension", "Grain" }, 0);
-        I ("dl_modrate", "Deluge Mod Rate", 0, 50, 25); I ("dl_moddepth", "Deluge Mod Depth", 0, 50, 25);
-        I ("dl_modfb", "Deluge Mod Feedback", 0, 50, 0); I ("dl_modoff", "Deluge Mod Offset", 0, 50, 25);
-        I ("dl_bass", "Deluge Bass", -25, 25, 0); I ("dl_treble", "Deluge Treble", -25, 25, 0);
-        I ("dl_bassf", "Deluge Bass Freq", 0, 50, 25); I ("dl_treblef", "Deluge Treble Freq", 0, 50, 25);
-        I ("dl_srr", "Deluge Decimation", 0, 50, 0); I ("dl_crush", "Deluge Bitcrush", 0, 50, 0); I ("dl_sat", "Deluge Saturation", 0, 15, 0);
-        I ("dl_dlyamt", "Deluge Delay Amount", 0, 50, 0); I ("dl_dlyrate", "Deluge Delay Rate", 0, 50, 25);
-        // Deluge SyncLevel n spans 3 << (9 - n) ticks at 96 ticks per quarter (Song::getNoteLengthName at the default magnitude)
-        addC (*g, "dl_dlysync", "Deluge Delay Sync", { "Off", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", "1/128" }, 6);
-        addC (*g, "dl_dlysynctype", "Deluge Delay Sync Type", { "Even", "Triplet", "Dotted" }, 0);
-        addB (*g, "dl_dlypp", "Deluge Delay Ping-Pong", true); addB (*g, "dl_dlyanalog", "Deluge Delay Analog", false);
-        addC (*g, "dl_rvbmodel", "Deluge Reverb Model", { "Freeverb", "Mutable", "Digital" }, 0);
-        I ("dl_rvbamt", "Deluge Reverb Amount", 0, 50, 0); I ("dl_rvbroom", "Deluge Reverb Room", 0, 50, 25);
-        I ("dl_rvbdamp", "Deluge Reverb Damping", 0, 50, 25); I ("dl_rvbwidth", "Deluge Reverb Width", 0, 50, 50);
-        I ("dl_rvbhpf", "Deluge Reverb HPF", 0, 50, 0); I ("dl_rvblpf", "Deluge Reverb LPF", 0, 50, 50); I ("dl_rvbpan", "Deluge Reverb Pan", -25, 25, 0);
-        I ("dl_cmpthr", "Deluge Comp Threshold", 0, 50, 0); I ("dl_cmpratio", "Deluge Comp Ratio", 0, 50, 25);
-        I ("dl_cmpatt", "Deluge Comp Attack", 0, 50, 25); I ("dl_cmprel", "Deluge Comp Release", 0, 50, 25);
-        I ("dl_cmpsc", "Deluge Comp Sidechain HPF", 0, 50, 0); I ("dl_cmpblend", "Deluge Comp Blend", 0, 50, 50);
-        addB (*g, "dl_stutter", "Deluge Stutter", false); I ("dl_sturate", "Deluge Stutter Rate", 0, 50, 25);
-        addB (*g, "dl_stuquant", "Deluge Stutter Quantized", true); addB (*g, "dl_sturev", "Deluge Stutter Reversed", false); addB (*g, "dl_stupp", "Deluge Stutter Ping-Pong", false);
-        I ("dl_vol", "Deluge Volume", -25, 25, 0);
-        layout.add (std::move (g));
-    }
-
-    // ---------------- FX buses ----------------
+    // ---------------- FX: send buses A-C and the INSERT chain ----------------
     {
         auto g = std::make_unique<AudioProcessorParameterGroup> ("fx", "FX", "|");
         StringArray types; for (int t = 0; t < kNumFxTypes; ++t) types.add (kFxTypeNames[t]);
-        for (int b = 0; b < kNumBuses; ++b)
+        StringArray modes; for (int m = 0; m < kFxModes; ++m) modes.add (String (m + 1));
+        for (int b = 0; b < kNumChains; ++b)
         {
-            const String P = String ("FX ") + kBusNames[b] + " ";
-            addF (*g, busId (b, "level"), P + "Bus Level", -60.f, 6.f, 0.f, -6.f, false, "dB");
+            const String P = b == kInsertChain ? String ("FX Insert ") : String ("FX ") + kBusNames[b] + " ";
+            if (b < kNumBuses) addF (*g, busId (b, "level"), P + "Bus Level", -60.f, 6.f, 0.f, -6.f, false, "dB");
             for (int s = 0; s < kSlotsPerBus; ++s)
             {
                 const String Q = P + "Slot" + String (s + 1) + " ";
-                const int def = (s == 0) ? (b == 0 ? 1 : (b == 1 ? 2 : 0)) : 0;
+                const int def = (s == 0) ? (b == 0 ? FX_Reverb : (b == 1 ? FX_Delay : FX_Empty)) : FX_Empty;
                 addC (*g, fxId (b, s, "type"), Q + "Type", types, def);
                 addB (*g, fxId (b, s, "on"), Q + "On", true);
-                for (int k = 0; k < kFxParams; ++k) addF (*g, fxId (b, s, ("p" + String (k + 1)).toRawUTF8()), Q + "P" + String (k + 1), 0.f, 1.f, k == 4 ? 0.8f : 0.5f, 0.f, false, "%");
-                addB (*g, fxId (b, s, "opt"), Q + "Option", false);
+                for (int k = 0; k < kFxParams; ++k) addF (*g, fxId (b, s, ("p" + String (k + 1)).toRawUTF8()), Q + "P" + String (k + 1), 0.f, 1.f, fxParamDefault (def, k), 0.f, false, "%");
+                addB (*g, fxId (b, s, "opt"), Q + "Option 1", false);
+                addB (*g, fxId (b, s, "opt2"), Q + "Option 2", false);
+                addC (*g, fxId (b, s, "mode"), Q + "Mode", modes, def == FX_Reverb ? 1 : 0);
             }
         }
         layout.add (std::move (g));

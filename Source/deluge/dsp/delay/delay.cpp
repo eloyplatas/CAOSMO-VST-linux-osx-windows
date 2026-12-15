@@ -26,7 +26,7 @@
 #include <cstdlib>
 #include <ranges>
 
-extern int32_t spareRenderingBuffer[][SSI_TX_BUFFER_NUM_SAMPLES];
+extern thread_local int32_t spareRenderingBuffer[][SSI_TX_BUFFER_NUM_SAMPLES];   // Caosmo: thread_local
 
 void Delay::informWhetherActive(bool newActive, int32_t userDelayRate) {
 

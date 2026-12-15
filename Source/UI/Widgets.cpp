@@ -11,15 +11,15 @@ static Theme makeTheme (int which)
     Theme t;
     if (which == 1)
     {   // Graphite
-        t.bg = Colour (0xff181818); t.panel = Colour (0xff222222); t.panelHi = Colour (0xff2c2c2c); t.line = Colour (0xff3a3a3a);
-        t.text = Colour (0xffe2e2e2); t.dim = Colour (0xff939393);
+        t.bg = Colour (0xff141414); t.panel = Colour (0xff1e1e1e); t.panelHi = Colour (0xff2a2a2a); t.header = Colour (0xff242424);
+        t.line = Colour (0xff363636); t.text = Colour (0xffe4e4e4); t.dim = Colour (0xff8e8e8e);
     }
     else
     {   // Midnight
-        t.bg = Colour (0xff111318); t.panel = Colour (0xff1a1d24); t.panelHi = Colour (0xff232733); t.line = Colour (0xff2e3340);
-        t.text = Colour (0xffd8dce4); t.dim = Colour (0xff8790a2);
+        t.bg = Colour (0xff0d0f14); t.panel = Colour (0xff161920); t.panelHi = Colour (0xff1f232c); t.header = Colour (0xff1b1e26);
+        t.line = Colour (0xff292e3a); t.text = Colour (0xffdde1e8); t.dim = Colour (0xff7d8597);
     }
-    t.accent = Colour (0xff3fd0c9); t.accent2 = Colour (0xff9b8cff); t.warn = Colour (0xfff2b84b);
+    t.accent = Colour (0xff3fd0c9); t.accent2 = Colour (0xffa594ff); t.warn = Colour (0xfff2b84b);
     t.red = Colour (0xffff5c5c); t.green = Colour (0xff5ad17a); t.blue = Colour (0xff5aa9ff);
     return t;
 }
@@ -43,7 +43,7 @@ void UiPrefs::load()
     auto p = openProps();
     scale = (float) p->getDoubleValue ("scale", 1.0); wheel = p->getIntValue ("wheel", 0); theme = p->getIntValue ("theme", 0);
     visuals = p->getBoolValue ("visuals", true); camera = p->getIntValue ("camera", 0); squareMode = p->getIntValue ("square", 0); palette = p->getIntValue ("palette", 0);
-    for (int l = 0; l < kNumLanes; ++l) scopeMode[l] = p->getIntValue ("scope" + String (l), 0);
+    for (int l = 0; l < kNumLanes; ++l) { scopeMode[l] = p->getIntValue ("scope" + String (l), 0); laneView[l] = p->getIntValue ("laneview" + String (l), 0); }
     scale = jlimit (0.75f, 2.f, scale);
 }
 void UiPrefs::save() const
@@ -51,7 +51,7 @@ void UiPrefs::save() const
     auto p = openProps();
     p->setValue ("scale", scale); p->setValue ("wheel", wheel); p->setValue ("theme", theme); p->setValue ("visuals", visuals);
     p->setValue ("camera", camera); p->setValue ("square", squareMode); p->setValue ("palette", palette);
-    for (int l = 0; l < kNumLanes; ++l) p->setValue ("scope" + String (l), scopeMode[l]);
+    for (int l = 0; l < kNumLanes; ++l) { p->setValue ("scope" + String (l), scopeMode[l]); p->setValue ("laneview" + String (l), laneView[l]); }
     p->saveIfNeeded();
 }
 
@@ -94,9 +94,9 @@ void LookAndFeelCz::drawButtonBackground (Graphics& g, Button& b, const Colour&,
 {
     auto& t = Theme::c();
     auto r = b.getLocalBounds().toFloat().reduced (1.f);
-    g.setColour (b.getToggleState() ? t.accent.withAlpha (0.16f) : (over ? t.panelHi : t.panel));
-    g.fillRoundedRectangle (r, 4.f);
-    if (b.getToggleState()) { g.setColour (t.accent); g.fillRect (r.removeFromBottom (2.f)); }
+    g.setColour (b.getToggleState() ? t.accent.withAlpha (0.14f) : (over ? t.panelHi : t.panel));
+    g.fillRoundedRectangle (r, 5.f);
+    if (b.getToggleState()) { g.setColour (t.accent); g.fillRoundedRectangle (r.removeFromBottom (2.f).reduced (r.getWidth() * 0.2f, 0.f), 1.f); }
 }
 void LookAndFeelCz::drawPopupMenuBackground (Graphics& g, int w, int h)
 {
@@ -213,17 +213,32 @@ void Ctx::handleModMenuResult (int r, int dest, const String& pid)
 }
 
 //==============================================================================
+void Ctx::tick()
+{
+    std::fill (std::begin (mods.pos), std::end (mods.pos), 0.f); std::fill (std::begin (mods.neg), std::end (mods.neg), 0.f);
+    for (int i = 0; i < kNumSlots; ++i)
+    {
+        const int sr = choice (slotId (i, "src")), d = choice (slotId (i, "dst"));
+        if (sr <= 0 || d <= 0 || d >= kNumDests) continue;
+        const float a = real (slotId (i, "amt"));
+        if (a > 0) mods.pos[d] += a; else mods.neg[d] += a;
+    }
+    ++mods.stamp;
+    for (auto* k : knobs) k->tick();
+}
+
 Knob::Knob (Ctx& c, const String& paramId, const String& l, bool comp) : ctx (c), pid (paramId), label (l), compact (comp)
 {
     p = ctx.param (pid);
     jassert (p != nullptr);
     att = std::make_unique<ParameterAttachment> (*p, [this] (float v) { shown = p->convertTo0to1 (v); repaint(); }, &ctx.proc.undo);
     att->sendInitialUpdate();
-    setSize (compact ? 30 : 58, compact ? 30 : 66);
+    setSize (compact ? 26 : W, compact ? 26 : H);
     setTooltip (p->getName (64));
-    startTimerHz (20);
+    setOpaque (true);                    // a moving knob repaints itself only, not the panel behind it
+    ctx.knobs.push_back (this);
 }
-Knob::~Knob() { stopTimer(); }
+Knob::~Knob() { auto& v = ctx.knobs; v.erase (std::remove (v.begin(), v.end(), this), v.end()); }
 
 String Knob::valueText() const
 {
@@ -231,63 +246,62 @@ String Knob::valueText() const
     return p->getCurrentValueAsText();
 }
 
-void Knob::timerCallback()
+void Knob::tick()
 {
-    const int d = ctx.destOf (pid);
+    if (! isShowing()) return;
+    dest = ctx.destOf (pid);
     float live = 0, range = 0;
-    if (d > 0)
-    {
-        live = ctx.proc.ui.modLive[d].load();
-        for (int s : ctx.slotsFor (d)) range += std::abs (ctx.real (slotId (s, "amt")));
-    }
-    const bool blink = ctx.learnBlinkSlot >= 0 && ctx.proc.learnSlot.load() == ctx.learnBlinkSlot && ctx.slotsFor (d).contains (ctx.learnBlinkSlot);
-    if (std::abs (live - lastLive) > 0.002f || range != lastRange || blink) { lastLive = live; lastRange = range; repaint(); }
+    if (dest > 0) { live = ctx.proc.ui.modLive[dest].load (std::memory_order_relaxed); range = ctx.mods.pos[dest] - ctx.mods.neg[dest]; }
+    const bool blink = dest > 0 && ctx.learnBlinkSlot >= 0 && ctx.proc.learnSlot.load() == ctx.learnBlinkSlot && ctx.slotsFor (dest).contains (ctx.learnBlinkSlot);
+    if (std::abs (live - lastLive) > 0.002f || range != lastRange || blink || blink != lastBlink) { lastLive = live; lastRange = range; lastBlink = blink; repaint(); }
 }
 
 void Knob::paint (Graphics& g)
 {
     auto& t = Theme::c();
+    g.fillAll (t.panel);
     auto r = getLocalBounds().toFloat();
+    const bool hot = dragging || isMouseOver (true);
     if (! compact)
     {
-        g.setColour (t.dim); g.setFont (FontOptions (10.5f));
-        g.drawText (label, r.removeFromTop (13.f), Justification::centred, true);
-        auto vt = r.removeFromBottom (13.f);
-        g.setColour (dragging ? t.accent : t.text); g.setFont (FontOptions (10.5f));
-        g.drawText (valueText(), vt, Justification::centred, true);
+        auto lr = r.removeFromBottom (13.f);
+        g.setColour (hot ? (dragging ? t.accent : t.text) : t.dim); g.setFont (FontOptions (hot ? 10.5f : 10.f));
+        g.drawText (hot ? valueText() : label, lr.expanded (4.f, 0.f), Justification::centred, true);
     }
-    const float sz = jmin (r.getWidth(), r.getHeight()) - 2.f;
+    const float sz = jmin (r.getWidth(), r.getHeight()) - (compact ? 2.f : 4.f);
     auto c = r.getCentre(); const float rad = sz * 0.5f - 3.f;
-    const float a0 = MathConstants<float>::pi * 1.2f, a1 = MathConstants<float>::pi * 2.8f;
+    const float a0 = MathConstants<float>::pi * 1.25f, a1 = MathConstants<float>::pi * 2.75f;
     auto angle = [&] (float v) { return a0 + jlimit (0.f, 1.f, v) * (a1 - a0); };
+    const float th = compact ? 2.5f : 3.f;
     Path tr; tr.addCentredArc (c.x, c.y, rad, rad, 0, a0, a1, true);
-    g.setColour (t.line); g.strokePath (tr, PathStrokeType (compact ? 2.5f : 3.f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (t.line); g.strokePath (tr, PathStrokeType (th, PathStrokeType::curved, PathStrokeType::rounded));
     const auto& rg = p->getNormalisableRange();
     const bool bip = rg.start < 0 && rg.end > 0;
     const float from = bip ? p->convertTo0to1 (0.f) : 0.f;
+    const Colour ac = hasCol ? col : t.accent;
     Path va; va.addCentredArc (c.x, c.y, rad, rad, 0, angle (jmin (from, shown)), angle (jmax (from, shown)), true);
-    g.setColour (hasCol ? col : t.accent); g.strokePath (va, PathStrokeType (compact ? 2.5f : 3.f, PathStrokeType::curved, PathStrokeType::rounded));
+    if (! compact) { g.setColour (ac.withAlpha (0.16f)); g.strokePath (va, PathStrokeType (th + 4.f, PathStrokeType::curved, PathStrokeType::rounded)); }
+    g.setColour (ac); g.strokePath (va, PathStrokeType (th, PathStrokeType::curved, PathStrokeType::rounded));
     // modulation halo
-    const int d = ctx.destOf (pid);
-    if (d > 0)
+    if (dest > 0)
     {
-        float pos = 0, neg = 0;
-        for (int s : ctx.slotsFor (d)) { const float a = ctx.real (slotId (s, "amt")); if (a > 0) pos += a; else neg += a; }
+        const float pos = ctx.mods.pos[dest], neg = ctx.mods.neg[dest];
         if (pos != 0 || neg != 0)
         {
             Path h; const float hr = rad + 3.5f;
             h.addCentredArc (c.x, c.y, hr, hr, 0, angle (shown + neg), angle (shown + pos), true);
             g.setColour (t.accent2.withAlpha (0.55f)); g.strokePath (h, PathStrokeType (2.f));
-            const float lv = angle (shown + ctx.proc.ui.modLive[d].load());
+            const float lv = angle (shown + lastLive);
             g.setColour (t.accent2); g.fillEllipse (c.x + hr * std::sin (lv) - 2.5f, c.y - hr * std::cos (lv) - 2.5f, 5.f, 5.f);
         }
-        const bool blink = ctx.learnBlinkSlot >= 0 && ctx.proc.learnSlot.load() == ctx.learnBlinkSlot && ctx.slotsFor (d).contains (ctx.learnBlinkSlot);
-        if (blink && (Time::getMillisecondCounter() / 250) % 2 == 0) { g.setColour (t.warn); g.drawEllipse (c.x - rad - 5, c.y - rad - 5, (rad + 5) * 2, (rad + 5) * 2, 2.f); }
+        if (lastBlink && (Time::getMillisecondCounter() / 250) % 2 == 0) { g.setColour (t.warn); g.drawEllipse (c.x - rad - 5, c.y - rad - 5, (rad + 5) * 2, (rad + 5) * 2, 2.f); }
     }
-    g.setColour (t.panelHi); g.fillEllipse (c.x - rad * 0.66f, c.y - rad * 0.66f, rad * 1.32f, rad * 1.32f);
-    Path ptr; ptr.addRoundedRectangle (-1.2f, -rad * 0.62f, 2.4f, rad * 0.42f, 1.f);
+    const float cr = rad * 0.64f;
+    g.setColour (hot ? t.panelHi.brighter (0.08f) : t.panelHi); g.fillEllipse (c.x - cr, c.y - cr, cr * 2.f, cr * 2.f);
+    g.setColour (Colours::white.withAlpha (0.05f)); g.drawEllipse (c.x - cr + 0.5f, c.y - cr + 0.5f, cr * 2.f - 1.f, cr * 2.f - 1.f, 1.f);
+    Path ptr; ptr.addRoundedRectangle (-1.2f, -cr * 0.95f, 2.4f, cr * 0.6f, 1.2f);
     g.setColour (t.text); g.fillPath (ptr, AffineTransform::rotation (angle (shown)).translated (c.x, c.y));
-    if (ctx.assignSource >= 0 && d > 0) { g.setColour (t.warn.withAlpha (0.5f)); g.drawEllipse (c.x - rad - 2, c.y - rad - 2, (rad + 2) * 2, (rad + 2) * 2, 1.f); }
+    if (ctx.assignSource >= 0 && dest > 0) { g.setColour (t.warn.withAlpha (0.6f)); g.drawEllipse (c.x - rad - 2, c.y - rad - 2, (rad + 2) * 2, (rad + 2) * 2, 1.f); }
 }
 
 void Knob::mouseDown (const MouseEvent& e)
@@ -302,6 +316,7 @@ void Knob::mouseDown (const MouseEvent& e)
             if (! sp || r == 0) return;
             if (r == 5001) { sp->beginTyping(); return; }
             sp->ctx.handleModMenuResult (r, d, sp->pid);
+            sp->ctx.tick();
             sp->repaint();
         });
         return;
@@ -331,7 +346,7 @@ void Knob::beginTyping()
     if (dragging) { att->endGesture(); dragging = false; }
     editor = std::make_unique<TextEditor>();
     addAndMakeVisible (*editor);
-    editor->setBounds (getLocalBounds().withSizeKeepingCentre (getWidth(), 20));
+    editor->setBounds (getLocalBounds().withSizeKeepingCentre (jmax (getWidth(), 50), 20));
     editor->setJustification (Justification::centred);
     editor->setText (String (p->convertFrom0to1 (shown), 3), false);
     editor->selectAll(); editor->grabKeyboardFocus();
@@ -355,6 +370,71 @@ void Knob::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 }
 
 //==============================================================================
+ChoiceChip::ChoiceChip (Ctx& c, const String& id, const String& cap, int width) : ctx (c), pid (id), caption (cap)
+{
+    p = dynamic_cast<AudioParameterChoice*> (ctx.param (pid));
+    jassert (p != nullptr);
+    att = std::make_unique<ParameterAttachment> (*ctx.param (pid), [this] (float v) { idx = roundToInt (v); repaint(); }, &ctx.proc.undo);
+    att->sendInitialUpdate();
+    setSize (width > 0 ? width : 96, 22);
+    setRepaintsOnMouseActivity (true);
+    setTooltip (ctx.param (pid)->getName (64));
+}
+String ChoiceChip::valueText() const
+{
+    if (labelFn) return labelFn (idx);
+    return p ? p->choices[idx] : String();
+}
+void ChoiceChip::paint (Graphics& g)
+{
+    auto& t = Theme::c();
+    auto r = getLocalBounds().toFloat().reduced (0.5f, 0.5f);
+    g.setColour (isMouseOver() ? t.panelHi.brighter (0.06f) : t.panelHi); g.fillRoundedRectangle (r, 5.f);
+    g.setColour (t.line); g.drawRoundedRectangle (r, 5.f, 1.f);
+    auto tr = r.reduced (7.f, 0.f);
+    Path a; const float cx = tr.getRight() - 3.f, cy = r.getCentreY();
+    a.startNewSubPath (cx - 3.f, cy - 1.5f); a.lineTo (cx, cy + 1.5f); a.lineTo (cx + 3.f, cy - 1.5f);
+    g.setColour (accent.isTransparent() ? t.accent : accent); g.strokePath (a, PathStrokeType (1.4f));
+    tr.removeFromRight (10.f);
+    if (caption.isNotEmpty())
+    {
+        g.setColour (t.dim); g.setFont (FontOptions (10.f));
+        const float cw = jmin (tr.getWidth() * 0.55f, GlyphArrangement::getStringWidth (FontOptions (10.f), caption) + 5.f);
+        g.drawText (caption, tr.removeFromLeft (cw), Justification::centredLeft, true);
+    }
+    g.setColour (t.text); g.setFont (FontOptions (11.5f));
+    g.drawText (valueText(), tr, caption.isNotEmpty() ? Justification::centredRight : Justification::centredLeft, true);
+}
+void ChoiceChip::mouseDown (const MouseEvent& e)
+{
+    if (! p) return;
+    PopupMenu m;
+    if (menuFn) menuFn (m);
+    else
+    {
+        const int n = countFn ? countFn() : p->choices.size();
+        for (int i = 0; i < n; ++i) m.addItem (i + 1, labelFn ? labelFn (i) : p->choices[i], true, i == idx);
+    }
+    (void) e;
+    SafePointer<ChoiceChip> sp (this);
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [sp] (int r)
+    {
+        if (! sp || r <= 0) return;
+        sp->ctx.proc.undo.beginNewTransaction();
+        sp->att->setValueAsCompleteGesture ((float) (r - 1));
+        if (sp->onUserChange) sp->onUserChange (r - 1);
+    });
+}
+void ChoiceChip::mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w)
+{
+    if (! p || ctx.prefs.wheel == 2) return;
+    const int n = countFn ? countFn() : p->choices.size();
+    const int dir = (w.deltaY + w.deltaX) > 0 ? -1 : 1;
+    const int ni = jlimit (0, jmax (0, n - 1), idx + dir);
+    if (ni != idx) { att->setValueAsCompleteGesture ((float) ni); if (onUserChange) onUserChange (ni); }
+}
+
+//==============================================================================
 Choice::Choice (Ctx& c, const String& pid, const String& l) : label (l)
 {
     auto* p = c.param (pid);
@@ -362,21 +442,25 @@ Choice::Choice (Ctx& c, const String& pid, const String& l) : label (l)
     addAndMakeVisible (box);
     att = std::make_unique<ComboBoxParameterAttachment> (*p, box, &c.proc.undo);
     box.onChange = [this] { if (onUserChange) onUserChange (box.getSelectedItemIndex()); };
-    setSize (100, 40);
+    setSize (100, label.isEmpty() ? 24 : 36);
 }
-void Choice::resized() { box.setBounds (getLocalBounds().withTrimmedTop (label.isEmpty() ? 0 : 14).reduced (2, 1)); }
-void Choice::paint (Graphics& g) { g.setColour (Theme::c().dim); g.setFont (FontOptions (10.5f)); g.drawText (label, getLocalBounds().removeFromTop (13), Justification::centred); }
+void Choice::resized() { box.setBounds (getLocalBounds().withTrimmedTop (label.isEmpty() ? 0 : 13).reduced (1, 1)); }
+void Choice::paint (Graphics& g) { if (label.isEmpty()) return; g.setColour (Theme::c().dim); g.setFont (FontOptions (10.f)); g.drawText (label, getLocalBounds().removeFromTop (12), Justification::centredLeft); }
 
-Chip::Chip (Ctx& c, const String& id, const String& t, Colour on) : ctx (c), pid (id), text (t), onCol (on) { setSize (46, 22); setRepaintsOnMouseActivity (true); }
+Chip::Chip (Ctx& c, const String& id, const String& t, Colour on) : ctx (c), pid (id), text (t), onCol (on)
+{
+    setSize (jmax (34, (int) GlyphArrangement::getStringWidth (FontOptions (10.5f, Font::bold), t) + 18), 22); setRepaintsOnMouseActivity (true);
+    if (auto* p = ctx.param (pid)) { att = std::make_unique<ParameterAttachment> (*p, [this] (float) { repaint(); }, nullptr); setTooltip (p->getName (64)); }
+}
 void Chip::paint (Graphics& g)
 {
     auto& t = Theme::c();
     const bool on = ctx.real (pid) > 0.5f;
     auto r = getLocalBounds().toFloat().reduced (1.5f);
     const Colour oc = onCol.isTransparent() ? t.accent : onCol;
-    g.setColour (on ? oc.withAlpha (0.25f) : (isMouseOver() ? t.panelHi.brighter (0.05f) : t.panelHi)); g.fillRoundedRectangle (r, 4.f);
-    g.setColour (on ? oc : t.line); g.drawRoundedRectangle (r, 4.f, 1.f);
-    g.setColour (on ? oc : t.dim); g.setFont (FontOptions (11.f, Font::bold)); g.drawText (text, r, Justification::centred);
+    g.setColour (on ? oc.withAlpha (0.18f) : (isMouseOver() ? t.panelHi.brighter (0.05f) : t.panelHi)); g.fillRoundedRectangle (r, 5.f);
+    g.setColour (on ? oc.withAlpha (0.8f) : t.line); g.drawRoundedRectangle (r, 5.f, 1.f);
+    g.setColour (on ? oc : t.dim); g.setFont (FontOptions (10.5f, Font::bold)); g.drawText (text, r, Justification::centred);
 }
 void Chip::mouseDown (const MouseEvent&)
 {
@@ -391,10 +475,11 @@ void ActionChip::paint (Graphics& g)
 {
     auto& t = Theme::c();
     const bool on = isOn && isOn();
+    const Colour oc = onCol.isTransparent() ? t.accent : onCol;
     auto r = getLocalBounds().toFloat().reduced (1.5f);
-    g.setColour (on ? t.accent.withAlpha (0.25f) : (isMouseOver() ? t.panelHi.brighter (0.05f) : t.panelHi)); g.fillRoundedRectangle (r, 4.f);
-    g.setColour (on ? t.accent : t.line); g.drawRoundedRectangle (r, 4.f, 1.f);
-    g.setColour (on ? t.accent : t.text); g.setFont (FontOptions (11.f, Font::bold)); g.drawText (text, r, Justification::centred);
+    g.setColour (on ? oc.withAlpha (0.18f) : (isMouseOver() ? t.panelHi.brighter (0.05f) : t.panelHi)); g.fillRoundedRectangle (r, 5.f);
+    g.setColour (on ? oc.withAlpha (0.8f) : t.line); g.drawRoundedRectangle (r, 5.f, 1.f);
+    g.setColour (on ? oc : t.text); g.setFont (FontOptions (10.5f, Font::bold)); g.drawText (text, r, Justification::centred);
 }
 
 //==============================================================================
@@ -412,38 +497,59 @@ Panel::Panel (Ctx& c, const String& t, int lane_, bool lm) : title (t), ctx (c),
 Knob* Panel::knob (const String& id, const String& l) { auto* k = new Knob (ctx, id, l); owned.add (k); addAndMakeVisible (k); flow.add (k); pids.add (id); return k; }
 Choice* Panel::choice (const String& id, const String& l) { auto* k = new Choice (ctx, id, l); owned.add (k); addAndMakeVisible (k); flow.add (k); pids.add (id); return k; }
 Chip* Panel::chip (const String& id, const String& t) { auto* k = new Chip (ctx, id, t); owned.add (k); addAndMakeVisible (k); flow.add (k); pids.add (id); return k; }
+ChoiceChip* Panel::menu (const String& id, const String& cap, int w) { auto* k = new ChoiceChip (ctx, id, cap, w); owned.add (k); addAndMakeVisible (k); flow.add (k); pids.add (id); return k; }
+Stack* Panel::stack (int w) { auto* s = new Stack (w); owned.add (s); addAndMakeVisible (s); flow.add (s); return s; }
+ChoiceChip* Panel::stackMenu (Stack* st, const String& id, const String& cap) { auto* k = new ChoiceChip (ctx, id, cap, st->getWidth()); st->add (k); pids.add (id); return k; }
+Chip* Panel::stackChip (Stack* st, const String& id, const String& t) { auto* k = new Chip (ctx, id, t); st->add (k); pids.add (id); return k; }
 void Panel::clearControls() { flow.clear(); pids.clear(); owned.clear(); }
 
 int Panel::layoutFlow (int width)
 {
-    const int pad = 6; int x = pad, y = titleH + 2, rowH = 0;
+    const int pad = 7, gapX = 3, gapY = 4; int x = pad, y = titleH + 5, rowH = 0;
     for (auto* c : flow)
     {
         if (! c->isVisible()) continue;
         const int w = c->getWidth(), h = c->getHeight();
-        if (x + w > width - pad && x > pad) { x = pad; y += rowH + 2; rowH = 0; }
+        if (x + w > width - pad && x > pad) { x = pad; y += rowH + gapY; rowH = 0; }
         c->setTopLeftPosition (x, y);
-        x += w + 2; rowH = jmax (rowH, h);
+        x += w + gapX; rowH = jmax (rowH, h);
     }
     return y + rowH + pad;
+}
+
+void Panel::layoutHeader()
+{
+    const int tw = titleW > 0 ? titleW : (int) GlyphArrangement::getStringWidth (FontOptions (11.f, Font::bold), title) + 22;
+    int x = tw;
+    for (auto* c : header)
+    {
+        if (! c->isVisible()) continue;
+        c->setBounds (x, 2, c->getWidth(), titleH - 4);
+        x += c->getWidth() + 3;
+    }
 }
 
 void Panel::paint (Graphics& g)
 {
     auto& t = Theme::c();
     auto r = getLocalBounds().toFloat();
-    g.setColour (t.panel); g.fillRoundedRectangle (r, 6.f);
-    g.setColour (t.line); g.drawRoundedRectangle (r.reduced (0.5f), 6.f, 1.f);
-    auto tr = getLocalBounds().removeFromTop (titleH).reduced (10, 0);
-    if (! stripe.isTransparent()) { g.setColour (stripe); g.fillRoundedRectangle (4.f, 6.f, 3.f, (float) titleH - 10.f, 1.5f); }
+    g.setColour (t.panel); g.fillRoundedRectangle (r, 7.f);
+    {   // title band
+        Path hb; hb.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), (float) titleH, 7.f, 7.f, true, true, false, false);
+        g.setColour (t.header); g.fillPath (hb);
+        g.setColour (t.line.withAlpha (0.7f)); g.drawHorizontalLine (titleH, r.getX() + 1.f, r.getRight() - 1.f);
+    }
+    g.setColour (t.line); g.drawRoundedRectangle (r.reduced (0.5f), 7.f, 1.f);
+    if (! stripe.isTransparent()) { g.setColour (stripe); g.fillEllipse (9.f, titleH * 0.5f - 3.f, 6.f, 6.f); }
     const bool over = isMouseOver (false) && getMouseXYRelative().y < titleH;
-    g.setColour (over ? t.warn : t.accent2); g.setFont (FontOptions (11.5f, Font::bold));
-    g.drawText (title, tr, Justification::centredLeft, true);
+    g.setColour (over ? t.warn : t.accent2.withMultipliedBrightness (1.05f)); g.setFont (FontOptions (11.f, Font::bold));
+    g.drawText (title, Rectangle<int> (stripe.isTransparent() ? 10 : 20, 0, getWidth() - 20, titleH), Justification::centredLeft, true);
 }
 
 void Panel::mouseDown (const MouseEvent& e)
 {
-    if (e.y < titleH || e.mods.isPopupMenu()) showMenu();
+    const int tw = titleW > 0 ? titleW : (int) GlyphArrangement::getStringWidth (FontOptions (11.f, Font::bold), title) + 22;
+    if ((e.y < titleH && e.x < tw) || e.mods.isPopupMenu()) showMenu();
 }
 
 void Panel::showMenu()

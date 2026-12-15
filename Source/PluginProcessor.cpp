@@ -12,7 +12,7 @@ namespace
     const float kDriftF[] = { 0.f, 1.f, 3.f, 7.f };
     const float kDriftL[] = { 0.f, 0.5f, 1.5f, 3.f };
     const float kVsSeq[8] = { -1.f, 1.f, -0.5f, 0.5f, -0.75f, 0.75f, -0.25f, 0.25f };
-    const int kDefaultShapes[kNumVenv] = { 0, 2, 22, 90 };
+    const int kDefaultShapes[kNumVenv] = { 0, 2 };
 
     bool nativeBipolar (int s)
     {
@@ -46,6 +46,7 @@ CaosmoProcessor::CaosmoProcessor()
     for (int i = 0; i < kMaxVoices; ++i) voices.push_back (std::make_unique<Voice>());
     for (auto& b : fx) for (auto& s : b) s = std::make_unique<FxSlot>();
     ensureStateChildren();
+    apvts.state.setProperty ("schema", kStateSchema, nullptr);
     for (int l = 0; l < kNumLanes; ++l) apvts.addParameterListener (laneId (l, "eqsnap"), this);
     apvts.addParameterListener ("hq", this);
     apvts.state.addListener (this);
@@ -134,13 +135,14 @@ void CaosmoProcessor::bindRefs()
         B (S.src, "src"); B (S.dst, "dst"); B (S.amt, "amt"); B (S.pol, "pol"); B (S.curve, "curve"); B (S.lag, "lag");
         B (S.fin, "fin"); B (S.fout, "fout"); B (S.jit, "jit"); B (S.quant, "quant"); B (S.cc, "cc");
     }
-    for (int b = 0; b < kNumBuses; ++b)
+    for (int b = 0; b < kNumChains; ++b)
     {
-        busLevel[b].bind (apvts, busId (b, "level"));
+        if (b < kNumBuses) busLevel[b].bind (apvts, busId (b, "level"));
         for (int s = 0; s < kSlotsPerBus; ++s)
         {
             auto& F = fxR[b][s];
             F.type.bind (apvts, fxId (b, s, "type")); F.on.bind (apvts, fxId (b, s, "on")); F.opt.bind (apvts, fxId (b, s, "opt"));
+            F.opt2.bind (apvts, fxId (b, s, "opt2")); F.mode.bind (apvts, fxId (b, s, "mode"));
             for (int k = 0; k < kFxParams; ++k) F.p[k].bind (apvts, fxId (b, s, ("p" + String (k + 1)).toRawUTF8()));
         }
     }
@@ -149,17 +151,6 @@ void CaosmoProcessor::bindRefs()
     M (mr.analyzer, "m_analyzer"); M (mr.saton, "m_saton"); M (mr.satdrive, "m_satdrive"); M (mr.satmix, "m_satmix"); M (mr.satflav, "m_satflav"); M (mr.satos, "m_satos");
     M (mr.compon, "m_compon"); M (mr.thr, "m_thr"); M (mr.ratio, "m_ratio"); M (mr.att, "m_att"); M (mr.rel, "m_rel"); M (mr.knee, "m_knee");
     M (mr.cgain, "m_cgain"); M (mr.glue, "m_glue"); M (mr.schpf, "m_schpf"); M (mr.sc, "m_sc");
-    {
-        auto Bd = [&] (PRef& r, const char* id) { r.bind (apvts, id); };
-        Bd (dr.on, "dl_on"); Bd (dr.modtype, "dl_modtype"); Bd (dr.modrate, "dl_modrate"); Bd (dr.moddepth, "dl_moddepth"); Bd (dr.modfb, "dl_modfb"); Bd (dr.modoff, "dl_modoff");
-        Bd (dr.bass, "dl_bass"); Bd (dr.treble, "dl_treble"); Bd (dr.bassf, "dl_bassf"); Bd (dr.treblef, "dl_treblef");
-        Bd (dr.srr, "dl_srr"); Bd (dr.crush, "dl_crush"); Bd (dr.sat, "dl_sat");
-        Bd (dr.dlyamt, "dl_dlyamt"); Bd (dr.dlyrate, "dl_dlyrate"); Bd (dr.dlysync, "dl_dlysync"); Bd (dr.dlysynctype, "dl_dlysynctype"); Bd (dr.dlypp, "dl_dlypp"); Bd (dr.dlyanalog, "dl_dlyanalog");
-        Bd (dr.rvbmodel, "dl_rvbmodel"); Bd (dr.rvbamt, "dl_rvbamt"); Bd (dr.rvbroom, "dl_rvbroom"); Bd (dr.rvbdamp, "dl_rvbdamp"); Bd (dr.rvbwidth, "dl_rvbwidth");
-        Bd (dr.rvbhpf, "dl_rvbhpf"); Bd (dr.rvblpf, "dl_rvblpf"); Bd (dr.rvbpan, "dl_rvbpan");
-        Bd (dr.cmpthr, "dl_cmpthr"); Bd (dr.cmpratio, "dl_cmpratio"); Bd (dr.cmpatt, "dl_cmpatt"); Bd (dr.cmprel, "dl_cmprel"); Bd (dr.cmpsc, "dl_cmpsc"); Bd (dr.cmpblend, "dl_cmpblend");
-        Bd (dr.stutter, "dl_stutter"); Bd (dr.sturate, "dl_sturate"); Bd (dr.stuquant, "dl_stuquant"); Bd (dr.sturev, "dl_sturev"); Bd (dr.stupp, "dl_stupp"); Bd (dr.vol, "dl_vol");
-    }
     M (mr.widthon, "m_widthon"); M (mr.ms, "m_ms"); M (mr.mono, "m_mono"); M (mr.limon, "m_limon"); M (mr.ceil, "m_ceil"); M (mr.lrel, "m_lrel"); M (mr.lrelmode, "m_lrelmode");
 }
 
@@ -340,7 +331,6 @@ void CaosmoProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     scBufL.assign ((size_t) maxBlock, 0.f); scBufR.assign ((size_t) maxBlock, 0.f);
     for (auto& b : fx) for (auto& f : b) f->prepare (s);
     master.prepare (s, kBlock);
-    deluge.prepare (sr);
     for (int i = 0; i < kNumLfo; ++i) gLfo[i].reset (0.f, (uint32_t) (i + 1) * 977u);
     for (auto& g : gVenv) g.kill();
     for (int i = 0; i < kNumAttr; ++i) gAttr[i].reset ((uint32_t) i * 13u + 5u);
@@ -690,11 +680,11 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
 
     // ---- LFO links ----
     for (auto& l : link) l = Link();
-    for (int m : { 0, 2, 4, 6 })
+    for (int m : { 0, 2 })
     {
         if (link[m].master >= 0) continue;
         const int L = lfoR[m].link.geti();
-        const int span = L == 0 ? 1 : (L == 1 ? 2 : (L == 2 ? 4 : 8));
+        const int span = L == 0 ? 1 : (L == 1 ? 2 : 4);
         for (int j = 1; j < span && m + j < kNumLfo; ++j) link[m + j] = { m, j, span, lfoR[m].linkrel.geti() };
     }
 
@@ -1009,21 +999,25 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
         ui.lanePeak[l].store (std::max (peak, ui.lanePeak[l].load() * 0.95f), std::memory_order_relaxed);
     }
 
-    // ---- FX buses (summed before the master chain) ----
+    // ---- FX: send buses (summed before the master chain), then the INSERT chain on the whole mix ----
+    auto runSlots = [&] (int b, float* L, float* R)
+    {
+        for (int sl = 0; sl < kSlotsPerBus; ++sl)
+        {
+            auto& F = fxR[b][sl]; auto& slot = *fx[b][sl];
+            const int t = F.type.geti();
+            if (t == 0 || ! F.on.on()) { slot.setType (0); continue; }
+            slot.setType (t);
+            float p[kFxParams]; for (int k = 0; k < kFxParams; ++k) p[k] = F.p[k].mod (globalMod[fxDest (b, sl, k)]);
+            slot.process (L, R, n, p, F.mode.geti(), F.opt.on(), F.opt2.on(), b == kInsertChain, bpm, trigStutterGate > 0.f);
+        }
+    };
     for (int b = 0; b < kNumBuses; ++b)
     {
         float* L = sendL[b].data(); float* R = sendR[b].data();
         bool silent = true; for (int k = 0; k < n && silent; ++k) if (L[k] != 0.f || R[k] != 0.f) silent = false;
         if (silent && busTail[b] < 1e-6f) { ui.busPk[b].store (ui.busPk[b].load() * 0.95f); continue; }   // nothing in, tails finished
-        for (int sl = 0; sl < kSlotsPerBus; ++sl)
-        {
-            auto& F = fxR[b][sl]; auto& slot = *fx[b][sl];
-            const int t = F.type.geti();
-            if (t == 0 || ! F.on.on()) continue;
-            slot.setType (t);
-            float p[kFxParams]; for (int k = 0; k < kFxParams; ++k) p[k] = F.p[k].mod (globalMod[kDestFxParam + (b * kSlotsPerBus + sl) * kFxParams + k]);
-            slot.process (L, R, n, p, F.opt.on());
-        }
+        runSlots (b, L, R);
         const float g = dbToGain (busLevel[b].mod (globalMod[kDestBusLevel + b]));
         float pk = 0;
         for (int k = 0; k < n; ++k) { outL[k] += L[k] * g; outR[k] += R[k] * g; pk = std::max (pk, std::fabs (L[k] * g)); }
@@ -1031,6 +1025,7 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
         busTail[b] = tail;
         ui.busPk[b].store (std::max (pk, ui.busPk[b].load() * 0.95f));
     }
+    runSlots (kInsertChain, outL, outR);
 
     // ---- master chain ----
     MasterParams mp;
@@ -1045,23 +1040,6 @@ void CaosmoProcessor::renderChunk (float* outL, float* outR, const float* scL, c
     mp.widthOn = mr.widthon.on(); mp.ms = mr.ms.mod (mm[MD_Width]); mp.mono = mr.mono.get();
     mp.limOn = mr.limon.on(); mp.ceil = mr.ceil.get(); mp.lrel = mr.lrel.get(); mp.autoRel = mr.lrelmode.geti() == 1;
     mp.outGain = dbToGain (outGain.mod (mm[MD_Out]));
-    // ---- DELUGE FX insert (effects from the Synthstrom Audible Deluge firmware) ----
-    {
-        auto& P = dlp;
-        P.on = dr.on.on(); P.modType = dr.modtype.geti(); P.modRate = dr.modrate.geti(); P.modDepth = dr.moddepth.geti(); P.modFeedback = dr.modfb.geti(); P.modOffset = dr.modoff.geti();
-        P.bass = dr.bass.geti(); P.treble = dr.treble.geti(); P.bassFreq = dr.bassf.geti(); P.trebleFreq = dr.treblef.geti();
-        P.decimation = dr.srr.geti(); P.bitcrush = dr.crush.geti(); P.saturation = dr.sat.geti();
-        P.delayAmount = dr.dlyamt.geti(); P.delayRate = dr.dlyrate.geti(); P.delaySync = dr.dlysync.geti(); P.delaySyncType = dr.dlysynctype.geti();
-        P.delayPingPong = dr.dlypp.on(); P.delayAnalog = dr.dlyanalog.on();
-        P.reverbModel = dr.rvbmodel.geti(); P.reverbAmount = dr.rvbamt.geti(); P.reverbRoom = dr.rvbroom.geti(); P.reverbDamp = dr.rvbdamp.geti();
-        P.reverbWidth = dr.rvbwidth.geti(); P.reverbHPF = dr.rvbhpf.geti(); P.reverbLPF = dr.rvblpf.geti(); P.reverbPan = dr.rvbpan.geti();
-        P.compThreshold = dr.cmpthr.geti(); P.compRatio = dr.cmpratio.geti(); P.compAttack = dr.cmpatt.geti(); P.compRelease = dr.cmprel.geti();
-        P.compSidechainHPF = dr.cmpsc.geti(); P.compBlend = dr.cmpblend.geti();
-        P.stutter = dr.stutter.on() || trigStutterGate > 0.f; P.stutterRate = dr.sturate.geti(); P.stutterQuantized = dr.stuquant.on(); P.stutterReversed = dr.sturev.on(); P.stutterPingPong = dr.stupp.on();
-        P.volume = dr.vol.geti();
-        deluge.process (outL, outR, n, P, bpm);
-    }
-
     for (int k = 0; k < n; ++k) ui.masterPre.push (0.5f * (outL[k] + outR[k]));
     master.process (outL, outR, scL, scR, n, mp);
     for (int k = 0; k < n; ++k)
@@ -1144,7 +1122,9 @@ void CaosmoProcessor::setStateInformation (const void* data, int sizeInBytes)
     std::unique_ptr<XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml && xml->hasTagName (apvts.state.getType()))
     {
-        apvts.replaceState (ValueTree::fromXml (*xml));
+        auto st = ValueTree::fromXml (*xml);
+        migrateLegacyState (st);          // sessions saved before 0.8
+        apvts.replaceState (st);
         ensureStateChildren(); syncShapesFromTree(); syncEqFromTree();
         updateLevelMode();
     }

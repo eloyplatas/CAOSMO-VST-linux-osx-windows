@@ -62,7 +62,7 @@ CaosmoEditor::CaosmoEditor (CaosmoProcessor& p) : AudioProcessorEditor (p), proc
     setWantsKeyboardFocus (true);
     tabs[0]->setToggleState (true, dontSendNotification);
     applyUi();
-    startTimerHz (15);
+    startTimerHz (20);
 }
 
 CaosmoEditor::~CaosmoEditor()
@@ -180,8 +180,14 @@ void CaosmoEditor::timerCallback()
     const String n = pm.currentName();
     if (nameBtn.getButtonText() != n) nameBtn.setButtonText (n);
     undoBtn.setEnabled (proc.undo.canUndo()); redoBtn.setEnabled (proc.undo.canRedo());
-    root.repaint (0, 0, kW, 56);
-    root.repaint (0, kH - 50, kW, 50);
+    ctx.tick();
+    // 0.8: the bars are repainted only where something changed (0.7 repainted both bars, with their knobs, 15 times a second)
+    const String top = String (proc.ui.bpm.load(), 1) + "|" + String (roundToInt (proc.ui.cpu.load() * 100.f));
+    if (top != lastTop) { lastTop = top; root.repaint (statusArea); }
+    String bot; for (int i = 0; i < kNumMacros; ++i) bot << roundToInt (ctx.real ("macro" + String (i + 1)) * 100.f) << ",";
+    bot << roundToInt (proc.ui.mpePress.load() * 50.f) << "," << roundToInt (proc.ui.mpeSlide.load() * 50.f) << "," << roundToInt (std::abs (proc.ui.mpeGlide.load()) * 50.f)
+        << "," << proc.ui.activeVoices.load() << "," << ctx.assignSource;
+    if (bot != lastBottom) { lastBottom = bot; root.repaint (0, kH - 50, kW, 50); }
 }
 
 //==============================================================================
@@ -189,22 +195,22 @@ void CaosmoEditor::Root::resized() { ed.layoutRoot(); }
 
 void CaosmoEditor::layoutRoot()
 {
-    int x = 160;
+    int x = 170;
     prevBtn.setBounds (x, 13, 24, 28); x += 26;
-    nameBtn.setBounds (x, 13, 170, 28); x += 172;
+    nameBtn.setBounds (x, 13, 178, 28); x += 180;
     nextBtn.setBounds (x, 13, 24, 28); x += 30;
-    saveBtn.setBounds (x, 13, 50, 28); x += 52; saveAsBtn.setBounds (x, 13, 66, 28); x += 68; browseBtn.setBounds (x, 13, 66, 28); x += 76;
-    for (auto* t : tabs) { t->setBounds (x, 10, 94, 34); x += 96; }
+    saveBtn.setBounds (x, 13, 48, 28); x += 50; saveAsBtn.setBounds (x, 13, 64, 28); x += 66; browseBtn.setBounds (x, 13, 66, 28); x += 76;
+    for (auto* t : tabs) { t->setBounds (x, 10, 86, 34); x += 88; }
     int r = kW - 10;
-    setBtn.setBounds (r - 78, 13, 78, 28); r -= 82;
-    detachBtn.setBounds (r - 62, 13, 62, 28); r -= 66;
-    redoBtn.setBounds (r - 48, 13, 48, 28); r -= 50;
-    undoBtn.setBounds (r - 48, 13, 48, 28); r -= 54;
+    setBtn.setBounds (r - 76, 13, 76, 28); r -= 80;
+    detachBtn.setBounds (r - 60, 13, 60, 28); r -= 64;
+    redoBtn.setBounds (r - 46, 13, 46, 28); r -= 48;
+    undoBtn.setBounds (r - 46, 13, 46, 28); r -= 50;
     glideKnob->setBounds (r - 72, 12, 30, 30); r -= 78;
-    r -= 72;   // BPM / CPU text
+    statusArea = { r - 70, 8, 70, 40 }; r -= 72;
     outKnob->setBounds (r - 32, 12, 30, 30); r -= 36;
     meterR->setBounds (r - 7, 12, 6, 30); meterL->setBounds (r - 15, 12, 6, 30);
-    for (int i = 0; i < macros.size(); ++i) macros[i]->setBounds (48 + i * 140, kH - 42, 34, 34);
+    for (int i = 0; i < macros.size(); ++i) macros[i]->setBounds (46 + i * 140, kH - 42, 34, 34);
     if (pageComp) pageComp->setBounds (0, 56, kW, kH - 56 - 50);
     if (overlay) overlay->setBounds (0, 0, kW, kH);
 }
@@ -213,21 +219,24 @@ void CaosmoEditor::Root::paint (Graphics& g)
 {
     auto& t = Theme::c();
     g.fillAll (t.bg);
-    g.setColour (t.panel); g.fillRect (0, 0, kW, 54); g.fillRect (0, kH - 50, kW, 50);
-    g.setColour (t.line); g.drawHorizontalLine (54, 0, (float) kW); g.drawHorizontalLine (kH - 50, 0, (float) kW);
-    g.setColour (t.accent); g.setFont (FontOptions (24.f, Font::bold)); g.drawText ("CAOSMO", 18, 8, 140, 34, Justification::centredLeft);
-    g.setColour (t.dim); g.setFont (FontOptions (9.f)); g.drawText ("chaos synthesizer", 20, 36, 140, 12, Justification::centredLeft);
-    const int textX = ed.outKnob->getRight() + 10;
-    g.setColour (t.dim); g.setFont (FontOptions (11.f));
-    g.drawText ("BPM " + String (ed.proc.ui.bpm.load(), 1), textX, 10, 70, 16, Justification::centredLeft);
+    g.setColour (t.panel); g.fillRect (0, 0, kW, 55); g.fillRect (0, kH - 50, kW, 50);
+    g.setColour (t.line); g.drawHorizontalLine (55, 0, (float) kW); g.drawHorizontalLine (kH - 50, 0, (float) kW);
+    {   // wordmark
+        g.setColour (t.accent); g.setFont (FontOptions (25.f, Font::bold).withKerningFactor (0.08f)); g.drawText ("CAOSMO", 18, 7, 150, 32, Justification::centredLeft);
+        g.setColour (t.accent2); g.fillEllipse (150.f, 15.f, 5.f, 5.f);
+        g.setColour (t.dim); g.setFont (FontOptions (9.5f).withKerningFactor (0.06f)); g.drawText ("CHAOS SYNTHESIZER  " + String (kCaosmoVersion), 20, 37, 150, 12, Justification::centredLeft);
+    }
+    g.setColour (t.dim); g.setFont (FontOptions (10.5f));
+    const auto sa = ed.statusArea;
+    g.drawText ("BPM " + String (ed.proc.ui.bpm.load(), 1), sa.getX(), sa.getY() + 2, sa.getWidth(), 16, Justification::centredLeft);
     const float cpu = ed.proc.ui.cpu.load() * 100.f;
-    g.setColour (cpu > 70.f ? t.red : t.dim); g.drawText ("CPU " + String (roundToInt (cpu)) + "%", textX, 28, 90, 16, Justification::centredLeft);
+    g.setColour (cpu > 70.f ? t.red : t.dim); g.drawText ("CPU " + String (roundToInt (cpu)) + "%", sa.getX(), sa.getY() + 20, sa.getWidth(), 16, Justification::centredLeft);
     g.setColour (t.dim); g.drawText ("GLIDE", ed.glideKnob->getRight() + 4, 20, 44, 14, Justification::centredLeft);
     for (int i = 0; i < kNumMacros; ++i)
     {
         const int x = 18 + i * 140;
-        g.setColour (t.accent2); g.setFont (FontOptions (12.f, Font::bold)); g.drawText ("M" + String (i + 1), x, kH - 40, 28, 30, Justification::centredLeft);
-        g.setColour (t.text); g.setFont (FontOptions (11.f));
+        g.setColour (t.accent2); g.setFont (FontOptions (11.5f, Font::bold)); g.drawText ("M" + String (i + 1), x, kH - 40, 28, 30, Justification::centredLeft);
+        g.setColour (t.text); g.setFont (FontOptions (10.5f));
         g.drawText (String (roundToInt (ed.ctx.real ("macro" + String (i + 1)) * 100.f)) + "%", x + 66, kH - 40, 60, 30, Justification::centredLeft);
     }
     const float vals[3] = { ed.proc.ui.mpePress.load(), ed.proc.ui.mpeSlide.load(), std::abs (ed.proc.ui.mpeGlide.load()) };
@@ -236,17 +245,17 @@ void CaosmoEditor::Root::paint (Graphics& g)
     g.setColour (t.dim); g.setFont (FontOptions (10.f, Font::bold)); g.drawText ("MPE", mx, kH - 40, 30, 30, Justification::centredLeft); mx += 34;
     for (int i = 0; i < 3; ++i)
     {
-        g.setColour (t.dim); g.setFont (FontOptions (9.5f)); g.drawText (nm[i], mx, kH - 44, 60, 14, Justification::centredLeft);
-        g.setColour (t.bg); g.fillRect (mx, kH - 26, 56, 6);
-        g.setColour (t.accent); g.fillRect ((float) mx, (float) kH - 26, 56.f * jlimit (0.f, 1.f, vals[i]), 6.f);
+        g.setColour (t.dim); g.setFont (FontOptions (9.f)); g.drawText (nm[i], mx, kH - 43, 60, 14, Justification::centredLeft);
+        g.setColour (t.bg); g.fillRoundedRectangle ((float) mx, (float) kH - 26, 56.f, 5.f, 2.5f);
+        g.setColour (t.accent); g.fillRoundedRectangle ((float) mx, (float) kH - 26, 56.f * jlimit (0.f, 1.f, vals[i]), 5.f, 2.5f);
         mx += 70;
     }
-    g.setColour (t.dim); g.setFont (FontOptions (11.f));
+    g.setColour (t.dim); g.setFont (FontOptions (10.5f));
     g.drawText (String (ed.proc.ui.activeVoices.load()) + " voices", kW - 120, kH - 40, 100, 30, Justification::centredRight);
     if (ed.ctx.assignSource >= 0)
     {
-        g.setColour (t.warn); g.setFont (FontOptions (12.f, Font::bold));
-        g.drawText ("ASSIGN " + sourceNames()[ed.ctx.assignSource] + ": click a control  (Esc cancels)", 1010, kH - 40, 300, 30, Justification::centredLeft);
+        g.setColour (t.warn); g.setFont (FontOptions (11.5f, Font::bold));
+        g.drawText ("ASSIGN " + sourceNames()[ed.ctx.assignSource] + ": click a knob  (Esc cancels)", 1000, kH - 40, 320, 30, Justification::centredLeft);
     }
 }
 } // namespace cz

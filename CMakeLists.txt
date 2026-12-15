@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Caosmo VERSION 0.7.0)
+project(Caosmo VERSION 0.8.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,6 +55,7 @@ set_source_files_properties(${DELUGE_SOURCES} PROPERTIES
 
 set(CAOSMO_SOURCES
     Source/Params.cpp
+    Source/Migration.cpp
     Source/Shapes.cpp
     Source/PresetManager.cpp
     Source/UI/Widgets.cpp

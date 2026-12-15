@@ -91,7 +91,8 @@ bool PresetManager::load (int index)
     else if (auto xml = parseXML (p.file)) wrapped = ValueTree::fromXml (*xml);
     if (! wrapped.isValid() || wrapped.getNumChildren() == 0) return false;
     // merge onto INIT so presets may store only what they change
-    auto saved = wrapped.getChild (0);
+    auto saved = wrapped.getChild (0).createCopy();
+    migrateLegacyState (saved);            // user presets saved before 0.8
     auto state = proc.getInitState().createCopy();
     for (int i = 0; i < saved.getNumChildren(); ++i)
     {
@@ -216,7 +217,7 @@ StringArray PresetManager::suggestTags() const
     static const char* map[kNumEngines + 1][2] = { { "", "" }, { "Glassy", "Airy" }, { "Gritty", "Organic" }, { "Organic", "Warm" }, { "Dark", "Airy" },
                                                    { "Noisy", "Gritty" }, { "Gritty", "Harsh" }, { "Noisy", "Organic" }, { "Warm", "Glassy" },
                                                    { "Airy", "Glassy" }, { "Organic", "Warm" }, { "Warm", "Gritty" }, { "Metallic", "Bright" },
-                                                   { "Organic", "Gritty" }, { "Noisy", "Metallic" }, { "Organic", "Harsh" }, { "Noisy", "Airy" }, { "Metallic", "Organic" } };
+                                                   { "Organic", "Gritty" }, { "Noisy", "Metallic" }, { "Organic", "Harsh" }, { "Noisy", "Airy" }, { "Metallic", "Organic" } };   // index = engine
     StringArray t;
     for (int l = 0; l < kNumLanes; ++l)
     {

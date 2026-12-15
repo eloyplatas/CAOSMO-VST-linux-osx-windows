@@ -217,9 +217,10 @@ void VenvCanvas::timerCallback()
     if (! editing)
     {
         const auto s = ctx.proc.venvTree (idx).getProperty ("pts").toString();
-        if (s != loaded) { loaded = s; shape = VShape::fromString (s); }
+        if (s != loaded) { loaded = s; shape = VShape::fromString (s); repaint(); }
     }
-    if (isShowing()) repaint();
+    const float pos = ctx.proc.ui.venvPos[idx].load();
+    if (isShowing() && (pos != lastPos || editing)) { lastPos = pos; repaint(); }   // 0.8: no repaint while the playhead stands still
 }
 Point<float> VenvCanvas::toScreen (float x, float y) const
 {
