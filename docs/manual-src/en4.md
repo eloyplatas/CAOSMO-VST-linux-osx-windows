@@ -24,7 +24,7 @@ The arrows on the top bar step through the filtered list.
 
 **SAVE AS** asks for a name, category, author, description and tags, plus your own tags separated by semicolons. **SAVE** overwrites the current user preset. Caosmo **suggests character tags** based on the engines of the active lanes (for example Glassy and Airy for Kuramoto, Metallic and Bright for Circle Map). Add Type and Motion and check them before saving. User presets are saved as `.caosmo` files in `Documents/Caosmo Presets/User`. Right-click a user preset to edit its information, rename it or delete it.
 
-A preset stores every parameter, the routes (including those created with MIDI Learn), the four VENV shapes, the keytrack curve and the EQ snapshots. It does not store interface preferences. *Settings → OPEN PRESETS FOLDER* opens the preset folder.
+A preset stores every parameter, the routes (including those created with MIDI Learn), the two VENV shapes, the keytrack curve and the EQ snapshots. It does not store interface preferences. *Settings → OPEN PRESETS FOLDER* opens the preset folder.
 
 ## The 29 categories {#presets-categorias}
 
@@ -39,26 +39,20 @@ A preset stores every parameter, the routes (including those created with MIDI L
 | Clockwork | 14 | Sequences, arpeggios and synced pulses. |
 | Resonant Bodies | 13 | Strings, bells and physical bodies. |
 | Alloys | 13 | Multi-engine combinations. |
-| Mycelia | 16 | Three engines behaving as one organism; Macro 1 moves all three at once. |
-| Weather Systems | 16 | Attractors modulating each other: slow changes of "weather". |
-| Bifurcations | 16 | A VENV drives a chaos parameter from order to turbulence; aftertouch pushes it further. |
-| Strata | 16 | Low drones in which the keytrack makes high notes unstable. |
-| Particle Fields | 16 | Grain clouds with Loop Lock: randomness that repeats. |
-| Signal Decay | 16 | Unstable loops, frequency-shifter feedback, degradation. |
-| Warehouse | 16 | Techno textures: linked LFOs, synced *gates*, stutter. |
-| Living Machines | 16 | Sixteen interconnected modulators: self-organising systems. |
+| Mycelia | 16 | Two or three engines grown into one organism, each patch a different symbiosis (predator and prey, a neuron striking a bell, roots and canopy…). |
+| Weather Systems | 16 | A different kind of weather in each: fronts, jet streams, monsoons, squalls, katabatic winds, doldrums. |
+| Bifurcations | 16 | Each patch walks a different engine across its edge of chaos, by a different hand: a VENV, the mod wheel, aftertouch, a trigger. |
+| Strata | 16 | Deep layers from sixteen different engines; the keytrack keeps low notes stable and makes high ones unstable. |
+| Particle Fields | 16 | Clouds of small events, each with a different particle: grains, dust, drops, sparks, ash. |
+| Signal Decay | 16 | Sound coming apart, each by a different kind of damage: tape, vinyl, radio, rust, lost cycles. |
+| Warehouse | 16 | Techno at the host tempo, each loop on a different rhythmic device (gates, stutter, stairs, swing, linked LFOs). |
+| Living Machines | 16 | Modulator networks with different topologies: feedback loops, chains, golden-ratio rates, coupled populations. |
 | Stochastic | 12 | Gendy, Noise and random triggers: Xenakis, Poisson rain, human clocks, coin-flip sequences. |
 | Neurons & Maps | 12 | SuperCollider's maps played in tune and the Ecosystems models: neurons, chemical clocks, predators and prey. |
 | Bouncing Bodies | 8 | Membrane: balls bouncing on drums, bars and bells. |
 | Strings | 34 | Bowed strings: soloists, quartet, orchestra, extended techniques and processed sections. |
-| Hurdy-Gurdy | 10 | Zanfonas and vielles: fixed drones, the trompette in time with the hand, processed versions. |
-| Acoustic Hybrids | 56 | Winds, reeds, brass, voices, mallets, plucked strings, keyboards and world instruments. |
-| Organic Pads | 28 | Pads that breathe: two engines with lives of their own drifting apart and together. |
+| Hurdy-Gurdy | 10 | Zanfonas, vielles and a Drehleier: chanterelle on the keys, fixed bourdons, the trompette locked to the tempo; the wheel swells over the phrase. Processed versions. |
 | Living Textures | 30 | Living soundscapes: rain, insects, ice, fire, water, breathing machines. |
-| Organic Keys | 18 | Keyboards of wood, stone, glass and metal; no two notes alike. |
-| Organic Bass | 16 | Acoustic and tuned chaos-engine basses, with movement inside the note. |
-| Organic Leads | 16 | Expressive solo voices: musical saw, theremin, flutes, reeds, fiddles. |
-| Organic Percussion | 16 | Hand drums, woods, bells, rattles and rain. |
 
 The full list is in the appendix.
 
@@ -114,12 +108,12 @@ For more life: Drift Pitch **Subtle** and, on L2, the same engine with Ratio **G
 4. Matrix: *MPE Pressure → L1 Motor 2* (Speed) Amount **0.5**; *MPE Pressure → L1 Motor 1* (Press) Amount **0.25**; *MPE Slide → L1 Motor 3* (Pos) Amount **0.3**.
 5. LFO 1 **Poly**, Sine **5.5 Hz**, to *L1 Fine* Amount **0.08**, with **Fade In 600 ms**: a late vibrato, like a player's.
 
-## A techno drone with the Deluge {#tut-techno}
+## A techno drone with the Deluge effects {#tut-techno}
 
 1. L1 **Mackey-Glass**: Sharp **0.45**, Crackle **0.1**, Octave **Fixed**. L2 **Gray-Scott** with BPF **0.6**.
 2. LFO 1 Sync Host **1/16**, Pulse, to *L1 Level* and *L2 Level* (negative Amount, −0.6): a rhythmic gate. Link **Dual** with Link Mode **Divide**: LFO 2 at half speed, to L2 Cutoff.
-3. MASTER → DELUGE: Deluge FX **On**; Mod FX **Dimension** (Depth 20); Delay Amount **18**, Sync **1/8**, Dotted, Analog **On**; Reverb **Mutable** Amount **15**; Compressor Threshold **20**, Blend **35**.
-4. In REAPER, automate **Deluge Stutter** on the last beat of every four bars.
+3. MASTER → FX, INSERT: slot 1 **Dimension** (Depth 20), slot 2 **Stutter**, slot 3 **Compressor** (Threshold 20, Blend 35). Bus B slot 1 **Delay**, Sync **1/8D**, **ANALOG** on; bus A slot 1 **Reverb**, model **Mutable**. Lane sends B −12 dB and A −15 dB.
+4. Trigger 1: **Clock**, Sync Host, **4 bars**, Action **Stutter**, Length about 400 ms: a fill at the end of every four bars. Or automate the INSERT slot 2 **Option 1** (HOLD) in the DAW.
 
 ## Writing a bifurcation {#tut-bifurcacion}
 
@@ -163,7 +157,7 @@ The cost depends on **voices × lanes × engine**. Some guidelines:
 | Slow with many voices | See the performance chapter. |
 | MPE not responding | MPE Mode on, the right zone (Lower/Upper), and the DAW track receiving all channels. |
 | A route does nothing | Check its light in the matrix: red (per-note source to a global destination) or amber (engine parameter that doesn't exist). |
-| No stutter heard | Deluge FX **On**. Stutter repeats what has just played: switch it on while audio is sounding. |
+| No stutter heard | A **Stutter** slot must be in a chain that hears the sound (the INSERT, or a bus the lanes send to). It repeats what has just played: open it while audio is sounding. |
 
 # How it was made {#comosehizo}
 
@@ -184,17 +178,17 @@ The starting point was Fragua's public documentation: its three-lane architectur
 
 ## The Deluge port {#hizo-deluge}
 
-The DELUGE FX effects were copied from the Deluge community firmware repository. 31 files are byte-identical to the original. To build them outside the hardware, small stand-ins were written for the firmware headers (memory, parameters, tables) along with a portable version of the Argon vector library. Only one firmware file was changed: the impulse-response processor of the analogue delay, so that computers use its scalar path, which the firmware itself documents as equivalent.
+The Deluge effects were copied from the Deluge community firmware repository. 31 files are byte-identical to the original. To build them outside the hardware, small stand-ins were written for the firmware headers (memory, parameters, tables) along with a portable version of the Argon vector library. Few firmware files were changed: the impulse-response processor of the analogue delay, so that computers use its scalar path, which the firmware itself documents as equivalent; the shared scratch buffers, made per thread so several instances can run at once (0.8); and the bit-crusher, which rounds instead of truncating (0.8).
 
-Audio is converted to the Deluge's 32-bit fixed point, processed in 64-sample blocks with the same parameter conversions as the device's menus, and converted back to floating point. Because the Deluge runs at 44.1 kHz, the effect rates are rescaled to the host sample rate so times match in milliseconds. A fixed −12.96 dB gain compensates the Deluge's output stage, so the rack at neutral does not change the level.
+Audio is converted to the Deluge's 32-bit fixed point, processed in 64-sample blocks with the same parameter conversions as the device's menus, and converted back to floating point. Because the Deluge runs at 44.1 kHz, the effect rates are rescaled to the host sample rate so times match in milliseconds. Fixed trims compensate the Deluge's output stages, so each effect at its default settings keeps the level. Each slot runs only the effect it holds.
 
 ## Presets {#hizo-presets}
 
-The 512 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets, the 32 from version 0.5 and the 224 from 0.7 are produced by scripts that combine per-category design rules (which engines, which interconnected modulators, which macros). For the 0.7 ones the generator also checks that tonal sounds stay in tune with the note and that they change over 40 seconds.
+The 362 presets are written as text: each line sets the parameters that differ from the initial patch. A generator loads them into the real engine, renders them, measures their RMS level and true peak, levels them, checks their evolution over time and packs them into the plugin. The 128 experimental presets, the 32 from version 0.5 and the 224 from 0.7 are produced by scripts that combine per-category design rules (which engines, which interconnected modulators, which macros). For the 0.7 ones the generator also checks that tonal sounds stay in tune with the note and that they change over 40 seconds. In 0.8 the 128 experimental presets were rewritten as individual designs; each was rendered for 40 seconds and described (third-octave spectrum, level and brightness movement, width, attack, tail) to find the closest pairs and pull them apart, and the patches with the least movement got stronger phrase-length modulation.
 
 ## Testing {#hizo-pruebas}
 
-- A dedicated test bench with modes for engine stability, parameter sweeps, CPU use, loading every preset, the interface and the Deluge rack's gain.
+- A dedicated test bench with modes for engine stability, parameter sweeps, CPU use, loading every preset, the interface, effect gain and aliasing, and the conversion of 0.7 projects.
 - AddressSanitizer and UndefinedBehaviorSanitizer builds with no errors.
 - **pluginval** (Tracktion) at strictness 7, including its thread-safety test, which uncovered a Mod FX bug in version 0.4 that was then fixed.
 - Continuous integration on GitHub Actions: every change is built for Linux, Windows and macOS, validated with pluginval and packaged.
@@ -232,14 +226,14 @@ Every parameter can be automated. In the DAW they appear with a prefix showing w
 | Prefix | Example | Block |
 | --- | --- | --- |
 | L1, L2, L3 | L2 Cutoff, L1 Kuramoto K | Lanes and their engines |
-| LFO1–8 | LFO3 Rate | LFOs |
-| VENV1–4 | VENV1 Time | Drawable envelopes |
+| LFO1–4 | LFO3 Rate | LFOs |
+| VENV1–2 | VENV1 Time | Drawable envelopes |
 | Attr1–4 | Attr2 P1 | Attractors |
-| Trig1–4 | Trig3 Rate | Random triggers |
-| Slot1–24 | Slot5 Amount | Matrix routes |
+| Trig1–2 | Trig2 Rate | Random triggers |
+| Slot1–16 | Slot5 Amount | Matrix routes |
 | Master / Comp / Sat / Limiter | Comp Thresh | Master chain |
-| FX A/B/C | FX B Slot2 P1 | Effect buses |
-| Deluge | Deluge Delay Amount | DELUGE FX rack |
+| FX A/B/C | FX B Slot2 P1 | Send buses |
+| FX Insert | FX Insert Slot1 Type | INSERT chain |
 | (no prefix) | Macro 1, Voices, Glide | Globals |
 
 To automate the sound without touching presets, use the **macros**: their names are stable and every preset assigns them to what matters.
@@ -255,6 +249,7 @@ To automate the sound without touching presets, use the **macros**: their names 
 | 0.5 | SuperCollider generators: Gendy, Maps, Ecosystems, Noise and Membrane engines; random triggers; distributions; LFO waves with memory; Friction and Spring filters; seven attractors; six spectral and cycle effects; 32 presets. |
 | 0.6 | Drive without aliasing, Engine HQ on every engine that needs it, calibrated engine levels, about 20 % less CPU. |
 | 0.7 | 224 new presets (512 in total): strings, hurdy-gurdies, acoustic hybrids and organic families, all with micro-variation and slow evolution. |
+| 0.8 | 4 LFOs, 2 VENVs, 4 attractors, 2 triggers and 16 routes; Deluge effects as slot types with an INSERT chain; less aliasing and CPU; compact GUI; 362 presets with 128 new experimental designs and 10 new hurdy-gurdies. |
 
 ## Licence {#ap-licencia}
 
@@ -266,7 +261,7 @@ Caosmo is free software: you may use, study, modify and redistribute it under th
 | --- | --- |
 | Caosmo | Eloy Platas, GPL v3 or later. |
 | Reference concept | Fragua by Pura Belia (purabelia.com). Caosmo is an independent work. |
-| DELUGE FX | Synthstrom Audible Deluge community firmware, © Synthstrom Audible Limited and contributors, GPL v3. |
+| Deluge effects | Synthstrom Audible Deluge community firmware, © Synthstrom Audible Limited and contributors, GPL v3. |
 | Mutable reverb | Based on code by Emilie Gillet (Mutable Instruments), MIT licence. |
 | Freeverb | Jezar at Dreampoint, public domain. |
 | Framework | JUCE 8.0.4, AGPLv3. |

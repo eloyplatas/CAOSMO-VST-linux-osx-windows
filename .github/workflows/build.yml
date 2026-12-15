@@ -12,7 +12,7 @@ permissions:
 
 env:
   JUCE_TAG: 8.0.4
-  VERSION: "0.7"
+  VERSION: "0.8"
 
 jobs:
   build:
@@ -70,6 +70,8 @@ jobs:
           $T drivealias   # Drive del carril sin aliasing (< -35 dB fuera de armonicos)
           $T legacy       # las sesiones anteriores a 0.6 conservan sus niveles
           $T loadpresets
+          $T fxalias      # Freq Shift y Ring Mod sin aliasing (0.8)
+          $T migrate      # las sesiones 0.7 se convierten al esquema 0.8
 
       - name: Firma ad hoc (macOS)
         if: runner.os == 'macOS'
@@ -100,7 +102,7 @@ jobs:
           cp -R "$A/VST3/Caosmo.vst3" "$O/"
           cp LICENSE README.md "$O/"
           cp docs/manual.html "$O/Caosmo Manual.html"
-          cp docs/Caosmo-0.7-Manual-ES.pdf docs/Caosmo-0.7-Manual-EN.pdf "$O/"
+          cp docs/Caosmo-0.8-Manual-ES.pdf docs/Caosmo-0.8-Manual-EN.pdf "$O/"
           if [ "$RUNNER_OS" = "macOS" ]; then
             cp -R "$A/Standalone/Caosmo.app" "$O/"
             ditto -c -k --keepParent "$O" "$O.zip"

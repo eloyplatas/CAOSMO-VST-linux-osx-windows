@@ -251,7 +251,7 @@ Con retardos cortos el sistema oscila; con exponentes n altos la oscilación se 
 | Octave | Fixed, Free (Fixed) | Si el sistema duplica su periodo: *Fixed* mantiene la afinación y oyes la suboctava debajo; *Free* reafina al nuevo periodo (la nota puede saltar de octava). |
 | Note | Retrig, Free (Retrig) | Reinicia el bucle en cada nota o conserva su estado. |
 
-**Puntos dulces.** Sharp 0,6, Crackle 0,15: bajo con brasas (*Ember Bass*). Sharp en una VENV de 0,2 a 0,9: un tono que se desdobla y estalla (*Feigenbaum Gate*).
+**Puntos dulces.** Sharp 0,6, Crackle 0,15: bajo con brasas (*Ember Bass*). Sharp en una VENV de 0,2 a 0,9: un tono que se desdobla y estalla (*Unfolding*).
 
 ## Circle Map {#m-circle}
 

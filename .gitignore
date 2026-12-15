@@ -2,3 +2,8 @@ build/
 test_out/
 *.o
 __pycache__/
+docs/manual-src/body_*
+docs/manual-src/cover_*
+docs/manual-src/foot_*.txt
+docs/manual-src/pages_*.json
+test_out/

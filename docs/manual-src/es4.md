@@ -24,7 +24,7 @@ Las flechas de la barra superior recorren la lista filtrada.
 
 **SAVE AS** pide nombre, categoría, autor, descripción y etiquetas, más etiquetas propias separadas por punto y coma. **SAVE** sobrescribe el preset de usuario actual. Caosmo **sugiere etiquetas de carácter** según los motores de las capas activas (por ejemplo Glassy y Airy para Kuramoto, Metallic y Bright para Circle Map). Añade Type y Motion y revísalas antes de guardar. Los presets de usuario se guardan como `.caosmo` en `Documentos/Caosmo Presets/User`. Clic derecho sobre un preset de usuario para editar su información, renombrarlo o borrarlo.
 
-Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MIDI Learn), las cuatro formas VENV, la curva de keytrack y los snapshots de EQ. No guarda las preferencias de interfaz. *Settings → OPEN PRESETS FOLDER* abre la carpeta de presets.
+Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MIDI Learn), las dos formas VENV, la curva de keytrack y los snapshots de EQ. No guarda las preferencias de interfaz. *Settings → OPEN PRESETS FOLDER* abre la carpeta de presets.
 
 ## Las 29 categorías {#presets-categorias}
 
@@ -39,26 +39,20 @@ Un preset guarda todos los parámetros, las rutas (incluidas las creadas con MID
 | Clockwork | 14 | Secuencias, arpegios y pulsos sincronizados. |
 | Resonant Bodies | 13 | Cuerdas, campanas y cuerpos físicos. |
 | Alloys | 13 | Combinaciones de varios motores. |
-| Mycelia | 16 | Tres motores que se comportan como un organismo; Macro 1 mueve los tres a la vez. |
-| Weather Systems | 16 | Atractores que se modulan entre sí: cambios lentos de «tiempo atmosférico». |
-| Bifurcations | 16 | Una VENV lleva un parámetro de caos del orden a la turbulencia; el aftertouch empuja más allá. |
-| Strata | 16 | Drones graves en los que el keytrack vuelve inestables las notas agudas. |
-| Particle Fields | 16 | Nubes de grano con Loop Lock: azar que se repite. |
-| Signal Decay | 16 | Bucles inestables, frequency shifter realimentado, degradación. |
-| Warehouse | 16 | Texturas de techno: LFOs enlazados, *gates* sincronizados, stutter. |
-| Living Machines | 16 | Dieciséis moduladores conectados entre sí: sistemas que se autoorganizan. |
+| Mycelia | 16 | Dos o tres motores que crecen como un organismo; cada preset es una simbiosis distinta (presa y depredador, una neurona que golpea una campana, raíces y copa…). |
+| Weather Systems | 16 | Un tiempo distinto en cada uno: frentes, corrientes en chorro, monzones, turbonadas, vientos catabáticos, calmas. |
+| Bifurcations | 16 | Cada preset lleva un motor distinto hasta su borde del caos, con una mano distinta: una VENV, la rueda de modulación, el aftertouch, un disparo. |
+| Strata | 16 | Capas profundas de dieciséis motores distintos; el keytrack deja estables las notas graves e inestables las agudas. |
+| Particle Fields | 16 | Nubes de pequeños sucesos, cada una con una partícula distinta: granos, polvo, gotas, chispas, ceniza. |
+| Signal Decay | 16 | El sonido deshaciéndose, cada uno con un daño distinto: cinta, vinilo, radio, óxido, ciclos perdidos. |
+| Warehouse | 16 | Techno al tempo del host, cada bucle con un recurso rítmico distinto (puertas, stutter, escaleras, swing, LFOs enlazados). |
+| Living Machines | 16 | Redes de moduladores con topologías distintas: bucles de realimentación, cadenas, velocidades en proporción áurea, poblaciones acopladas. |
 | Stochastic | 12 | Gendy, Noise y disparos aleatorios: Xenakis, lluvia de Poisson, relojes humanos, secuencias a cara o cruz. |
 | Neurons & Maps | 12 | Los mapas de SuperCollider afinados y los modelos de Ecosystems: neuronas, relojes químicos, presas y depredadores. |
 | Bouncing Bodies | 8 | Membrane: pelotas que rebotan sobre tambores, barras y campanas. |
 | Strings | 34 | Cuerda frotada: solistas, cuarteto, orquesta, técnicas extendidas y secciones procesadas. |
-| Hurdy-Gurdy | 10 | Zanfonas y vielles: bordones fijos, trompeta al ritmo de la mano, versiones procesadas. |
-| Acoustic Hybrids | 56 | Vientos, cañas, metales, voces, láminas, cuerdas pulsadas, teclados e instrumentos del mundo. |
-| Organic Pads | 28 | Pads que respiran: dos motores con vida propia que se separan y se juntan. |
+| Hurdy-Gurdy | 10 | Zanfonas, vielles y una Drehleier: cantarela en las teclas, bordones fijos, la trompeta a tempo; la rueda crece a lo largo de la frase. Versiones procesadas. |
 | Living Textures | 30 | Paisajes vivos: lluvia, insectos, hielo, fuego, agua, máquinas que respiran. |
-| Organic Keys | 18 | Teclados de madera, piedra, cristal y metal; ninguna nota suena igual. |
-| Organic Bass | 16 | Bajos acústicos y de motor caótico afinados, con movimiento dentro de la nota. |
-| Organic Leads | 16 | Voces solistas expresivas: sierra musical, theremin, flautas, cañas, violines. |
-| Organic Percussion | 16 | Tambores de mano, maderas, campanas, sonajeros y lluvia. |
 
 El listado completo está en el apéndice.
 
@@ -114,12 +108,12 @@ Para más vida: Drift Pitch **Subtle** y, en L2, el mismo motor con Ratio **Gold
 4. Matriz: *MPE Pressure → L1 Motor 2* (Speed) Amount **0,5**; *MPE Pressure → L1 Motor 1* (Press) Amount **0,25**; *MPE Slide → L1 Motor 3* (Pos) Amount **0,3**.
 5. LFO 1 **Poly**, Sine **5,5 Hz**, hacia *L1 Fine* Amount **0,08**, con **Fade In 600 ms**: vibrato que llega tarde, como un intérprete.
 
-## Un drone de techno con el Deluge {#tut-techno}
+## Un drone de techno con los efectos del Deluge {#tut-techno}
 
 1. L1 **Mackey-Glass**: Sharp **0,45**, Crackle **0,1**, Octave **Fixed**. L2 **Gray-Scott** con BPF **0,6**.
 2. LFO 1 Sync Host **1/16**, Pulse, hacia *L1 Level* y *L2 Level* (Amount negativo, −0,6): *gate* rítmico. Link **Dual** con Link Mode **Divide**: LFO 2 a la mitad, hacia L2 Cutoff.
-3. MASTER → DELUGE: Deluge FX **On**; Mod FX **Dimension** (Depth 20); Delay Amount **18**, Sync **1/8**, Dotted, Analog **On**; Reverb **Mutable** Amount **15**; Compressor Threshold **20**, Blend **35**.
-4. En REAPER, automatiza **Deluge Stutter** en el último pulso de cada cuatro compases.
+3. MASTER → FX, INSERT: ranura 1 **Dimension** (Depth 20), ranura 2 **Stutter**, ranura 3 **Compressor** (Threshold 20, Blend 35). Bus B ranura 1 **Delay**, Sync **1/8D**, **ANALOG** activo; bus A ranura 1 **Reverb**, modelo **Mutable**. Envíos de la capa: B −12 dB y A −15 dB.
+4. Disparo 1: **Clock**, Sync Host, **4 bars**, Action **Stutter**, Length unos 400 ms: un redoble al final de cada cuatro compases. O automatiza en el DAW la **Option 1** (HOLD) de la ranura 2 de INSERT.
 
 ## Escribir una bifurcación {#tut-bifurcacion}
 
@@ -163,7 +157,7 @@ El coste depende de **voces × capas × motor**. Algunas pautas:
 | Lento con muchas voces | Ver el capítulo de rendimiento. |
 | MPE no responde | MPE Mode activado, zona correcta (Lower/Upper) y pista del DAW recibiendo todos los canales. |
 | Una ruta no hace nada | Mira su luz en la matriz: roja (fuente por nota a destino global) o ámbar (parámetro de motor inexistente). |
-| El stutter no se oye | Deluge FX **On**. Stutter repite lo que acaba de sonar: actívalo con audio sonando. |
+| El stutter no se oye | La ranura **Stutter** tiene que estar en una cadena que oiga el sonido (INSERT, o un bus al que envíen las capas). Repite lo que acaba de sonar: ábrela con audio sonando. |
 
 # Cómo se hizo {#comosehizo}
 
@@ -184,17 +178,17 @@ El punto de partida fue la documentación pública de Fragua: su arquitectura de
 
 ## El port del Deluge {#hizo-deluge}
 
-Los efectos del rack DELUGE FX se copiaron del repositorio del firmware comunitario del Deluge. 31 archivos son idénticos byte a byte al original. Para compilarlos fuera del hardware se escribieron pequeños sustitutos de las cabeceras del firmware (memoria, parámetros, tablas) y una versión portátil de la librería vectorial Argon. Solo un archivo del firmware se modificó: el procesador de respuesta al impulso del delay analógico, para usar en ordenadores su ruta escalar, que el propio firmware documenta como equivalente.
+Los efectos del Deluge se copiaron del repositorio del firmware comunitario del Deluge. 31 archivos son idénticos byte a byte al original. Para compilarlos fuera del hardware se escribieron pequeños sustitutos de las cabeceras del firmware (memoria, parámetros, tablas) y una versión portátil de la librería vectorial Argon. Se modificaron pocos archivos del firmware: el procesador de respuesta al impulso del delay analógico, para usar en ordenadores su ruta escalar, que el propio firmware documenta como equivalente; los búferes de trabajo compartidos, ahora por hilo para que varias instancias funcionen a la vez (0.8); y el triturador de bits, que redondea en lugar de truncar (0.8).
 
-El audio se convierte al punto fijo de 32 bits del Deluge, se procesa en bloques de 64 muestras con las mismas conversiones de parámetros que los menús del aparato, y vuelve a coma flotante. Como el Deluge trabaja a 44,1 kHz, las velocidades de los efectos se reescalan a la frecuencia del host para que los tiempos coincidan en milisegundos. Una ganancia fija de −12,96 dB compensa la etapa de salida del Deluge, de modo que el rack en neutro no cambia el nivel.
+El audio se convierte al punto fijo de 32 bits del Deluge, se procesa en bloques de 64 muestras con las mismas conversiones de parámetros que los menús del aparato, y vuelve a coma flotante. Como el Deluge trabaja a 44,1 kHz, las velocidades de los efectos se reescalan a la frecuencia del host para que los tiempos coincidan en milisegundos. Unos ajustes de ganancia fijos compensan las etapas de salida del Deluge, de modo que cada efecto con sus ajustes por defecto conserva el nivel. Cada ranura ejecuta solo el efecto que contiene.
 
 ## Presets {#hizo-presets}
 
-Los 512 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales, los 32 de la versión 0.5 y los 224 de la 0.7 los generan scripts que combinan reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros). En los de la 0.7 se comprueba además que los sonidos tonales queden afinados con la nota y que cambien a lo largo de 40 segundos.
+Los 362 presets se escriben como texto: cada línea fija los parámetros que difieren del patch inicial. Un generador los carga en el motor real, los renderiza, mide su nivel RMS y su pico verdadero, los nivela, comprueba la evolución temporal y los empaqueta dentro del plugin. Los 128 presets experimentales, los 32 de la versión 0.5 y los 224 de la 0.7 los generan scripts que combinan reglas de diseño por categoría (qué motores, qué moduladores conectados entre sí, qué macros). En los de la 0.7 se comprueba además que los sonidos tonales queden afinados con la nota y que cambien a lo largo de 40 segundos. En la 0.8 los 128 presets experimentales se reescribieron como diseños individuales; cada uno se renderizó durante 40 segundos y se describió (espectro por tercios de octava, movimiento de nivel y de brillo, anchura, ataque, cola) para encontrar los pares más parecidos y separarlos, y los que menos se movían recibieron modulaciones más fuertes a escala de frase.
 
 ## Pruebas {#hizo-pruebas}
 
-- Un banco de pruebas propio con modos para estabilidad de los motores, barridos de parámetros, uso de CPU, carga de todos los presets, interfaz y ganancia del rack Deluge.
+- Un banco de pruebas propio con modos para estabilidad de los motores, barridos de parámetros, uso de CPU, carga de todos los presets, interfaz, ganancia y aliasing de los efectos, y conversión de los proyectos de la 0.7.
 - Compilaciones con AddressSanitizer y UndefinedBehaviorSanitizer sin errores.
 - **pluginval** (Tracktion) en nivel 7, incluida su prueba de seguridad entre hilos, que destapó y permitió corregir un fallo del Mod FX en la versión 0.4.
 - Integración continua en GitHub Actions: cada cambio se compila para Linux, Windows y macOS, se valida con pluginval y se empaqueta.
@@ -232,14 +226,14 @@ Todos los parámetros son automatizables. En el DAW aparecen con un prefijo que 
 | Prefijo | Ejemplo | Bloque |
 | --- | --- | --- |
 | L1, L2, L3 | L2 Cutoff, L1 Kuramoto K | Capas y sus motores |
-| LFO1–8 | LFO3 Rate | LFOs |
-| VENV1–4 | VENV1 Time | Envolventes dibujables |
+| LFO1–4 | LFO3 Rate | LFOs |
+| VENV1–2 | VENV1 Time | Envolventes dibujables |
 | Attr1–4 | Attr2 P1 | Atractores |
-| Trig1–4 | Trig3 Rate | Disparos aleatorios |
-| Slot1–24 | Slot5 Amount | Rutas de la matriz |
+| Trig1–2 | Trig2 Rate | Disparos aleatorios |
+| Slot1–16 | Slot5 Amount | Rutas de la matriz |
 | Master / Comp / Sat / Limiter | Comp Thresh | Cadena master |
-| FX A/B/C | FX B Slot2 P1 | Buses de efectos |
-| Deluge | Deluge Delay Amount | Rack DELUGE FX |
+| FX A/B/C | FX B Slot2 P1 | Buses de envío |
+| FX Insert | FX Insert Slot1 Type | Cadena INSERT |
 | (sin prefijo) | Macro 1, Voices, Glide | Globales |
 
 Para automatizar el sonido sin tocar presets, usa las **macros**: tienen nombres estables y cada preset las asigna a lo esencial.
@@ -255,6 +249,7 @@ Para automatizar el sonido sin tocar presets, usa las **macros**: tienen nombres
 | 0.5 | Generadores de SuperCollider: motores Gendy, Maps, Ecosystems, Noise y Membrane; disparos aleatorios; distribuciones; ondas de LFO con memoria; filtros Friction y Spring; siete atractores; seis efectos espectrales y de ciclo; 32 presets. |
 | 0.6 | Drive sin aliasing, Engine HQ en todos los motores que lo necesitan, niveles de motor calibrados, unos 20 % menos de CPU. |
 | 0.7 | 224 presets nuevos (512 en total): cuerdas, zanfonas, híbridos acústicos y familias orgánicas, todos con microvariaciones y evolución lenta. |
+| 0.8 | 4 LFOs, 2 VENV, 4 atractores, 2 disparos y 16 rutas; efectos del Deluge como tipos de ranura con una cadena INSERT; menos aliasing y CPU; interfaz compacta; 362 presets con 128 diseños experimentales nuevos y 10 zanfonas nuevas. |
 
 ## Licencia {#ap-licencia}
 
@@ -266,7 +261,7 @@ Caosmo es software libre: puedes usarlo, estudiarlo, modificarlo y redistribuirl
 | --- | --- |
 | Caosmo | Eloy Platas, GPL v3 o posterior. |
 | Concepto de referencia | Fragua, de Pura Belia (purabelia.com). Caosmo es una obra independiente. |
-| DELUGE FX | Firmware comunitario del Synthstrom Audible Deluge, © Synthstrom Audible Limited y colaboradores, GPL v3. |
+| Efectos del Deluge | Firmware comunitario del Synthstrom Audible Deluge, © Synthstrom Audible Limited y colaboradores, GPL v3. |
 | Reverb Mutable | Basada en código de Emilie Gillet (Mutable Instruments), licencia MIT. |
 | Freeverb | Jezar at Dreampoint, dominio público. |
 | Framework | JUCE 8.0.4, AGPLv3. |

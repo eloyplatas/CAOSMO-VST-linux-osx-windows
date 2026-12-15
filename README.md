@@ -1,4 +1,4 @@
-# Caosmo 0.7 — Polyphonic Chaos Synth (VST3 Linux · Windows · macOS)
+# Caosmo 0.8 — Polyphonic Chaos Synth (VST3 Linux · Windows · macOS)
 
 <img width="1428" height="885" alt="Captura de pantalla_2026-11-07_12-04-52" src="https://github.com/user-attachments/assets/7697db2b-5df2-47c7-a374-c2047aad66f1" />
 
@@ -12,11 +12,35 @@ What it offers:
 - Each note plays through 3 independent lanes.
 - Engines: 17 chaotic and stochastic systems, plus None to switch a lane off.
 - Per lane 2 sub-oscillators, analogue drift, a 14-type filter, an envelope with 4 modes (ADSR, Vactrol, LFO, VENV), a 5-band EQ with 4 snapshots and morph, drive with 5 flavours, 3 sends.
-- 8 linkable LFOs, 4 drawable envelopes (VENV), 4 attractors of 12 types, 4 random trigger generators, 10 probability distributions (one drawable), a 24-route matrix, a drawable keytrack, 5 macros, MIDI learn and MPE.
-- Master EQ with analyser, saturator, compressor with sidechain, width and a true-peak limiter. Effects 3 buses with 3 slots (12 effect types, 4 of them spectral) and the DELUGE FX rack with the effects from the open-source Synthstrom Audible Deluge firmware.
-- 512 factory presets in 29 categories, with tags, favourites and search.
+- 4 linkable LFOs, 2 drawable envelopes (VENV), 4 attractors of 12 types, 2 random trigger generators, 10 probability distributions (one drawable), a 16-route matrix, a drawable keytrack, 5 macros, MIDI learn and MPE.
+- Master EQ with analyser, saturator, compressor with sidechain, width and a true-peak limiter. Effects: 3 send buses and an INSERT chain, 3 slots each, with 23 effect types: 14 from the open-source Synthstrom Audible Deluge firmware (reverb with 3 models, delay, grain, chorus, stereo chorus, flanger, phaser, warble, dimension, bass/treble, lo-fi, saturation, compressor, stutter) and 9 of Caosmo's own (frequency shifter, howl, ring mod and 6 spectral/stochastic ones).
+- 362 factory presets in 23 categories, with tags, favourites and search.
 -Formats VST3 and a standalone application for Linux, Windows and macOS (universal).
 
+
+## New in 0.8: leaner, cleaner, more alive
+
+**Modulation, focused.** 4 LFOs (LFO 1 links 2 or 4, LFO 3 links 2), 2 VENVs, 4 attractors, 2 random triggers and a 16-route matrix. Fewer modules, all on one page with no scrolling. Sessions and presets from 0.7 open and are converted automatically: the modules in use move to the free places (a patch that used LFO 6 and VENV 3 gets LFO 1 and VENV 1, with their shapes and links), the strongest 16 routes are kept and every route follows its module.
+
+**One effects system.** The DELUGE FX rack is gone: its effects are now slot types like the rest, and where both had the same effect the Deluge version stays (reverb with Freeverb, Mutable and Digital models; the tempo-synced Deluge delay with ping-pong and analog modes; the Deluge granular). Each bus has three slots, and a new INSERT chain processes the whole mix before the master, which is where 0.7's rack ends up in old sessions. Slot types are grouped as Deluge and Caosmo in the menu, each with its own controls (mode, two switches, menu values 0–50 as on the Deluge).
+
+**Less aliasing, same sound.**
+- Frequency shifter: a 4-pole low-pass ahead of the shift keeps upward shifts from folding back over Nyquist: aliased energy from −0 dB to 72.6 dB below the wanted partials.
+- Ring mod now runs at 2x: from 4.8 to 27.1 dB below.
+- Duffing's square and saw forcing use PolyBLEP: 1.3–2.7 dB of off-harmonic energy instead of 3.2–5.7 dB.
+- Lane Drive keeps its −50 to −54 dB, and the engines keep their 0.6 calibration (within ±1.5 dB) and their sample-rate consistency (under 2 dB).
+
+**Less CPU.** Polyphase half-band interpolation in the Drive and engine oversamplers, split accumulators in the FIR loops, an O(1) sliding minimum in the look-ahead limiter, no Deluge rack running when unused and a lighter GUI. All 17 engines together: 196 % → 188 % of one core in the benchmark; a busy patch: 8.9 % → 7.4 %.
+
+**A more usable GUI that costs less.** Smaller knobs with the label below and the value on hover, modulation shown as rings on each knob, menus as compact chips, panel controls in the headers, the main page filling the window, the full modulator set on one page, a matrix with aligned columns and grouped menus, and an FX page showing the three buses and the INSERT chain side by side with meters and gain reduction. One 20 Hz timer drives everything, and nothing is repainted unless it changes.
+
+**Presets: 362, all moving.** The Organic and Acoustic Hybrids groups are gone. The remaining banks are converted to 0.8, and every patch that was still static now gets a slow motion of its own (a tempo-synced LFO over 4–8 bars, a slow Perlin or Brownian drift, or an attractor) on the engine and the filter.
+- **128 new experimental designs** in the eight experimental families (Mycelia, Weather Systems, Bifurcations, Strata, Particle Fields, Signal Decay, Warehouse, Living Machines). In 0.7 these were 8 templates filled with random values; now each preset is designed on its own: no two in a family share a main engine voicing, an effects signature or a pair of motion recipes, each moves on a gesture scale (seconds) and a phrase scale (tens of seconds), and each has its own description and macros. A rendered-descriptor check (third-octave spectrum, motion, width, attack, tail) was used to pull apart the closest pairs.
+- **10 new hurdy-gurdy patches** built as the instrument works: chanterelle on the keys (mono, legato), bourdons that keep their own note whatever you play, and a trompette on a buzzing bridge whose coups are locked to the host tempo (triplets for a muiñeira, quarters for a bourrée, swung eighths for an an dro). Over 4–16 bars the wheel is cranked harder and eased back, the buzz deepens with it and the player adds random extra coups; drones are coloured slowly by attractors.
+
+**Fixes.** The Deluge lo-fi crusher worked at the wrong level and truncated towards −∞, so most settings turned the signal into silence or a DC offset (also in 0.7's rack); it now rounds and works over its whole range. The Deluge DSP's shared scratch buffers are per thread, so several instances can render in parallel safely.
+
+New `CaosmoTest` checks: `fxalias`, `migrate`, `delaytimes`, `fxgain`, `compcal`, `bench`.
 
 ## New in 0.7: 224 living presets
 
@@ -48,7 +72,7 @@ The factory bank grows from 288 to 512. The 224 new presets are organic sounds t
 - Effects: Diffuse, Mag Noise, Rand Comb, Noise Synth, Wave Loss, Squiz.
 - 32 new presets: Stochastic, Neurons & Maps, Bouncing Bodies.
 
-Manuals: `docs/Caosmo-0.7-Manual-ES.pdf` and `docs/Caosmo-0.7-Manual-EN.pdf`.
+Manuals: `docs/Caosmo-0.8-Manual-ES.pdf` and `docs/Caosmo-0.8-Manual-EN.pdf`.
 
 <img width="1441" height="889" alt="Captura de pantalla_2026-11-07_12-06-15" src="https://github.com/user-attachments/assets/8b36aa4a-bb97-4d28-bcd5-0d6f56ada6d8" />
 

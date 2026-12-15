@@ -115,7 +115,7 @@ Pan, Width, Drive, los envíos y EQ Morph actúan sobre el bus de la capa, así 
 
 # Modulación {#modulacion}
 
-Caosmo tiene 16 moduladores y 24 rutas. Hay dos formas de conectar:
+Caosmo tiene 12 moduladores y 16 rutas, todos en la página MODULATORS. Hay dos formas de conectar:
 
 - **ASSIGN**: pulsa ASSIGN en un modulador y haz clic en cualquier control. Esc cancela.
 - **Clic derecho → Modulate with…** en el control de destino.
@@ -124,7 +124,7 @@ Las dos crean una ruta en la matriz, donde puedes afinar su cantidad, curva y co
 
 **Global y Poly.** Un modulador *Global* es una única instancia compartida por todas las notas: perfecto para movimientos de conjunto y para destinos del bus o del master. Un modulador *Poly* tiene una copia independiente por nota, que empieza con la nota: cada voz se mueve por su cuenta.
 
-## LFO ×8 {#lfo}
+## LFO ×4 {#lfo}
 
 ![LFOs](img/lfos.jpg)
 
@@ -147,13 +147,12 @@ Las dos crean una ruta en la matriz, donde puedes afinar su cantidad, curva y co
 
 ### Enlaces (LINK) {#lfo-link}
 
-Los LFO 1, 3, 5 y 7 pueden mandar sobre los siguientes. Los seguidores toman la velocidad del maestro pero conservan su forma, Level y Skew.
+Los LFO 1 y 3 pueden mandar sobre los siguientes. Los seguidores toman la velocidad del maestro pero conservan su forma, Level y Skew. Los enlaces y el Loop Lock están en el panel **LFO LOOP**, arriba de la página, con un osciloscopio que dibuja juntos los LFOs enlazados.
 
 | Link | Grupo |
 | --- | --- |
-| Dual (LFO 1, 3, 5, 7) | El LFO y el siguiente: 1–2, 3–4, 5–6, 7–8. |
-| Quad (LFO 1 y 5) | Cuatro LFOs: 1–4 o 5–8. |
-| Oct (LFO 1) | Los ocho. |
+| Dual (LFO 1 o 3) | El LFO y el siguiente: 1–2 o 3–4. |
+| Quad (LFO 1) | Los cuatro. |
 
 | Link Mode | Relación de cada seguidor k (1, 2, 3…) |
 | --- | --- |
@@ -174,7 +173,7 @@ Las formas aleatorias normalmente no se repiten. **Loop Lock** reinicia su gener
 | LFO Loop Sync | Free, Host (Free) |
 | LFO Loop Division | 1/4 bar, 1/2 bar, 1/2T bar, 3/4 bar, 1 bar, 1T bar, 1,5 bars, 2, 3, 4, 6 u 8 bars (1 bar) |
 
-## VENV ×4 {#venv}
+## VENV ×2 {#venv}
 
 ![Editor de VENV](img/venvs.jpg)
 
@@ -190,7 +189,7 @@ Las VENV son envolventes dibujables: una forma libre que se recorre en un tiempo
 | Level | 0–100 % (100 %) | Amplitud. Modulable. |
 | Attack / Decay / Sustain / Release Lvl | 0–2 (1) | Escala cada zona sin redibujar. |
 | Attack Pt / Decay Pt / Sus-Rel Pt | 0–100 % (15 / 40 / 70 %) | Límites de las zonas sobre la forma. |
-| Mode | 1-Shot, Sustain, Sustain-Loop (Sustain) | *1-Shot*: recorre toda la forma. *Sustain*: se detiene al inicio de la zona Sus-Rel hasta soltar. *Sustain-Loop*: repite la zona de sostenido (banda amarilla) mientras mantienes la nota. |
+| Mode | 1-Shot, Sustain, Sustain-Loop (Sustain) | *1-Shot*: recorre toda la forma. *Sustain*: se detiene al inicio de la zona Sus-Rel hasta soltar. *Sustain-Loop*: repite la zona de sostenido (banda amarilla) mientras mantienes la nota. Con Decay Pt a 0 y Sus-Rel Pt al 100 % repite la forma entera: un LFO dibujado. |
 | Voicing | Global, Poly (Poly) | Una por nota o compartida. |
 | Retrig | On/Off (On) | Reinicia con cada nota. |
 
@@ -226,7 +225,7 @@ Moduladores que siguen la trayectoria de un atractor extraño: lisos, sin repeti
 
 Un atractor que modula el Rate de otro atractor (o de un LFO) crea sistemas acoplados: la categoría *Weather Systems* está construida así.
 
-## Matriz ×24 {#matriz}
+## Matriz ×16 {#matriz}
 
 ![Matriz, keytrack y macros](img/matrix.jpg)
 
@@ -250,14 +249,14 @@ Cada ruta lleva una fuente a un destino con su propio procesado. La **x** del fi
 
 | Grupo | Fuentes | Por nota |
 | --- | --- | --- |
-| LFOs | LFO 1–8 | Si están en Poly |
-| VENV | VENV 1–4 | Si están en Poly |
+| LFOs | LFO 1–4 | Si están en Poly |
+| VENV | VENV 1–2 | Si están en Poly |
 | Atractores | Attractor 1–4 | Si están en Poly |
 | Envolventes | Lane 1–3 Env | Sí |
 | MIDI | Velocity, Release Vel, Keytrack, Mod Wheel, Aftertouch, Pitch Bend, Expression (CC 11), Sustain (CC 64), CC | Velocity, Release Vel y Keytrack sí |
 | MPE | MPE Pressure, MPE Slide (CC 74), MPE Bend | Sí |
 | Macros | Macro 1–5 | No |
-| Disparos | Trig 1–4 | No |
+| Disparos | Trig 1–2 | No |
 | Otros | Note Random (un valor aleatorio fijo por nota, con la distribución de *Note Random Dist*) | Sí |
 
 ### Destinos {#matriz-destinos}
@@ -266,11 +265,11 @@ Cada ruta lleva una fuente a un destino con su propio procesado. La **x** del fi
 | --- | --- |
 | Capa 1–3 (por nota) | Pitch, Fine, Cutoff, Res, Level, V.Spread, Sub1 Lev, Sub2 Lev, Motor 1–6, Env Att, Env Dec, Env Sus, Env Rel |
 | Capa 1–3 (solo global) | Pan, Width, Drive, FX1–3 Send, EQ Morph |
-| Moduladores | LFO 1–8 Rate y Level, VENV 1–4 Time y Level, Attr 1–4 Rate y Level |
-| Disparos | Trig 1–4 Rate y Prob |
+| Moduladores | LFO 1–4 Rate y Level, VENV 1–2 Time y Level, Attr 1–4 Rate y Level |
+| Disparos | Trig 1–2 Rate y Prob |
 | Global | LFO Loop Len, Glide |
 | Master | Master Low Gain, Mid Gain, High Gain, Sat Drive, Sat Mix, Comp Thresh, Master Width, Output Gain |
-| FX | FX A/B/C Level y P1–P5 de cada una de las 9 ranuras |
+| FX | FX A/B/C Level y P1–P6 de cada una de las 12 ranuras (A1–C3 e I1–I3), con los nombres de parámetro del efecto de cada ranura |
 
 ### Luces de estado {#matriz-luces}
 
@@ -337,112 +336,50 @@ La cadena master procesa la suma final: **EQ → Saturador → Compresor → Wid
 
 **Visualizadores.** Cascada espectral, nube de fase, terreno y galaxia. Clic cambia de vista, la rueda hace zoom y el clic derecho cambia la paleta. Son solo visuales.
 
-# Buses de efectos {#fx}
+# Efectos {#fx}
 
-Tres buses (A, B y C) alimentados por los envíos de las capas. Cada bus tiene tres ranuras en serie y devuelve su señal 100 % húmeda a la mezcla, antes del rack Deluge y del master. Por defecto el bus A tiene una Reverb y el B un Delay.
+![Efectos: buses de envío e INSERT](img/fxbuses.jpg)
 
-![Buses de efectos](img/fxbuses.jpg)
+MASTER → **FX** muestra cuatro cadenas en paralelo, cada una con tres ranuras que se procesan de arriba abajo:
 
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Bus Level | −60 – +6 dB (0) | Nivel de retorno. Modulable. |
-| Slot Type | Empty, Reverb, Delay, Freq Shift, Granular, Howl, Ring Mod, Diffuse, Mag Noise, Rand Comb, Noise Synth, Wave Loss, Squiz | Efecto. Los seis últimos se describen en *Efectos espectrales y de ciclo*. |
-| Slot On | On/Off (On) | Activa la ranura. |
-| P1–P5 | 0–100 % (50 %; P5 80 %) | Parámetros según el efecto. Todos modulables. |
-| Option | On/Off (Off) | Delay: Stereo / Ping-Pong. Granular, Diffuse y Rand Comb: Live / Freeze. Noise Synth: Unstable / Stable. Wave Loss: Random / Regular. |
+- **Buses de envío A, B y C**, alimentados por los envíos de las capas. Un bus devuelve solo lo que sale de sus efectos (100 % húmedo), con su propio nivel **Return**. Por defecto el bus A tiene una Reverb y el B un Delay.
+- **INSERT**, sobre toda la mezcla (capas y retornos de los buses) antes de la cadena master. Los efectos que solo producen señal húmeda (Reverb, Delay, Freq Shift, Howl) la suman aquí sobre la seca, así que una Reverb en INSERT funciona como en el Deluge.
+
+Cada ranura tiene un tipo, un interruptor **On**, hasta seis parámetros y, según el tipo, un menú de **modo** y uno o dos interruptores. En el menú los tipos se agrupan en **Deluge** y **Caosmo**. Todos los parámetros de las ranuras se pueden modular desde la matriz, donde aparecen con su propio nombre (*FX A1 Room*, *FX I2 Threshold*…).
+
+## Efectos del Deluge {#fx-deluge}
+
+Catorce efectos del firmware comunitario del **Synthstrom Audible Deluge**, copiados de su repositorio abierto y compilados tal cual: la misma aritmética de coma fija de 32 bits, los mismos bloques de 64 muestras y las mismas tablas. Sus controles muestran los **valores de menú 0–50** del Deluge (±25 en los bipolares) y pasan por las conversiones del propio firmware. Con sus ajustes por defecto no cambian el nivel.
+
+| Efecto | Parámetros | Modo e interruptores | Qué hace |
+| --- | --- | --- | --- |
+| Reverb | Room, Damp, Width, HPF, LPF, Level | Model: Freeverb, Mutable, Digital | *Freeverb*: el clásico de Jezar, denso y brillante. *Mutable*: de los módulos de Mutable Instruments, difusa y modulada. *Digital*: la propia del Deluge. |
+| Delay | Rate, Amount, Level | Sync: Free, 2 bars … 1/64 (normal, T tresillo, D con puntillo); PING-PONG, ANALOG | El delay del Deluge. En Free, Rate fija el tiempo. Sincronizado, el tiempo sigue el tempo del host y Rate lo afina (25 = exacto). *Analog* añade saturación y la respuesta de un *bucket brigade*. |
+| Grain | Size, Mix, Density, Pitch Rnd, Level | — | El granulador del Deluge. |
+| Chorus, Stereo Chorus | Rate, Depth, Offset, Level | — | Chorus; el estéreo abre las voces. |
+| Flanger | Rate, Feedback, Level | — | Flanger con realimentación. |
+| Phaser | Rate, Depth, Feedback, Level | — | Phaser. |
+| Warble | Rate, Depth, Feedback, Offset, Level | — | Chorus con movimiento irregular, de cinta. |
+| Dimension | Rate, Depth, Offset, Level | — | Chorus estéreo inspirado en el Roland Dimension D. |
+| Bass/Treble | Bass, Treble, Bass F, Treble F | — | EQ de estantes. |
+| Lo-Fi | Decimate, Bitcrush | — | Reducción de frecuencia de muestreo (aliasing a propósito) y de resolución. |
+| Saturation | Amount (0–15), Level | — | La saturación digital del Deluge. |
+| Compressor | Threshold, Ratio, Attack, Release, SC HPF, Blend | — | El compresor master del Deluge: detección RMS con realimentación, muy musical bombeando. Blend es compresión en paralelo. La ranura muestra su reducción de ganancia. |
+| Stutter | Rate, Level | Mode: Quantised, Free, Quantised Ping-Pong, Free Ping-Pong; HOLD, REVERSE | Mientras **HOLD** está activo (o salta un disparo con la acción *Stutter*) repite el fragmento que acaba de sonar. Rate fija la longitud al empezar. |
+
+**Level.** En los efectos del Deluge que mezclan su salida, *Level* es la cantidad de señal húmeda (Chorus al 100 % suena como en el Deluge).
+
+## Efectos de Caosmo {#fx-caosmo}
 
 | Efecto | P1 | P2 | P3 | P4 | P5 |
 | --- | --- | --- | --- | --- | --- |
-| Reverb | Size | Damp | Pre (0–200 ms) | Mod | Level |
-| Delay | Time (1 ms – 2 s) | FB (0–98 %) | Damp | Wobble | Level |
 | Freq Shift | Shift (±2 kHz) | FB | Level | — | — |
-| Granular | Size (10–500 ms) | Density (1–40 granos/s) | Scatter | Pitch (±24 st) | Level |
 | Howl | Freq (40 Hz – 4 kHz) | FB (0–120 %) | Damp | Drive | Level |
 | Ring Mod | Freq (1 Hz – 4 kHz) | Level | — | — | — |
 
-- **Reverb**: red de retardos realimentada con mezcla Hadamard, prerretardo y difusores. *Mod* añade movimiento a las líneas (coro en la cola).
-- **Delay**: estéreo o ping-pong, con filtro en la realimentación (*Damp*) y *Wobble*, una deriva lenta del tiempo como una cinta.
-- **Freq Shift**: desplazador de frecuencia por transformada de Hilbert. Desplaza todas las frecuencias la misma cantidad (inarmónico). Con FB crea espirales ascendentes o descendentes.
-- **Granular**: graba la entrada en un búfer y la reproduce en granos. *Freeze* congela el búfer.
-- **Howl**: un retardo afinado a *Freq* con un paso banda en la realimentación: acoplamiento tipo micrófono-altavoz. Por encima de FB 100 % puede autooscilar; *Drive* lo satura.
-- **Ring Mod**: multiplica la señal por un seno: de trémolo (frecuencias bajas) a campanas inarmónicas.
+- **Freq Shift**: desplazador de frecuencia por transformada de Hilbert. Mueve todas las frecuencias la misma cantidad (inarmónico). Con FB hace espirales que suben o bajan. Los desplazamientos hacia arriba se filtran antes, así que nada se pliega desde encima de la frecuencia de Nyquist.
+- **Howl**: un retardo afinado en *Freq* con un pasabanda en la realimentación: acople de micrófono y altavoz. Por encima de un 70 % de FB (menos con Drive) puede autooscilar.
+- **Ring Mod**: multiplica la señal por un seno, al doble de la frecuencia de muestreo: del trémolo (frecuencias bajas) a campanas inarmónicas.
+- **Diffuse, Mag Noise, Rand Comb, Noise Synth, Wave Loss, Squiz**: ver *Efectos espectrales y de ciclo*. Su conmutador (Freeze, Stable, Regular) es el primer interruptor de la ranura.
 
-# DELUGE FX {#deluge}
-
-El rack DELUGE FX contiene los efectos del firmware comunitario del **Synthstrom Audible Deluge**, copiados de su repositorio de código abierto y compilados tal cual: la misma aritmética de punto fijo de 32 bits, los mismos bloques de 64 muestras y las mismas tablas. Es una inserción situada entre la suma de capas y FX y la cadena master.
-
-Los controles usan la **escala 0–50** de los menús del Deluge (−25 a +25 en los bipolares) y pasan por las mismas conversiones del firmware. Con todos en su posición neutra el nivel no cambia.
-
-![Rack DELUGE FX](img/deluge.jpg)
-
-El orden interno es el del Deluge: stutter → Mod FX → EQ → delay → decimación y bitcrush → saturación → reverb → compresor.
-
-## Mod FX {#dl-mod}
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Mod FX | Off, Flanger, Chorus, Phaser, Stereo Chorus, Warble, Dimension, Grain (Off) | Tipo. |
-| Rate | 0–50 (25) | Velocidad del LFO interno. En Grain: ritmo de los granos. |
-| Depth | 0–50 (25) | Profundidad. En Grain: mezcla. **A 0 el Mod FX se apaga** (como en el Deluge), salvo Grain. |
-| Feedback | 0–50 (0) | Realimentación (flanger, phaser). En Grain: aleatoriedad de tono. |
-| Offset | 0–50 (25) | Retardo base del flanger/chorus o centro del phaser. En Grain: densidad. |
-
-*Warble* es un chorus con modulación irregular, como una cinta. *Dimension* está inspirado en el chorus estéreo Roland Dimension D. *Grain* es el granulador del Deluge, que alimenta la reverb.
-
-## EQ y destrucción {#dl-eq}
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Bass / Treble | −25 – +25 (0) | Estantes de graves y agudos. |
-| Bass Freq / Treble Freq | 0–50 (25) | Frecuencia de cada estante. |
-| Decimation | 0–50 (0) | Reducción de frecuencia de muestreo (aliasing intencionado). |
-| Bitcrush | 0–50 (0) | Reducción de resolución. |
-| Saturation | 0–15 (0) | Saturación digital del Deluge. |
-
-## Delay {#dl-delay}
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Amount | 0–50 (0) | Realimentación y nivel del eco. 0 = apagado. |
-| Rate | 0–50 (25) | Sin sync: el tiempo. Con sync: multiplica el tiempo sincronizado (25 = exacto). |
-| Sync | Off, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, 1/64, 1/128 (1/16) | Tiempo ligado al tempo del DAW. |
-| Sync Type | Even, Triplet, Dotted (Even) | Figura. |
-| Ping-Pong | On/Off (On) | Rebote estéreo. |
-| Analog | On/Off (Off) | Modo analógico: saturación y respuesta de un delay de *bucket brigade* (BBD) mediante una respuesta al impulso. |
-
-## Reverb {#dl-reverb}
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Model | Freeverb, Mutable, Digital (Freeverb) | *Freeverb*: el clásico de Jezar, denso y brillante. *Mutable*: derivada de la reverb de los módulos de Mutable Instruments, difusa y modulada. *Digital*: algoritmo propio del Deluge. |
-| Amount | 0–50 (0) | Envío a la reverb. 0 = apagada. |
-| Room / Damping / Width | 0–50 (25 / 25 / 50) | Tamaño, absorción de agudos y anchura. |
-| HPF / LPF | 0–50 (0 / 50) | Filtros de la cola. |
-| Pan | −25 – +25 (0) | Posición de la reverb. |
-
-## Compresor {#dl-comp}
-
-El compresor maestro del Deluge: detección RMS con realimentación, muy musical en bombeos.
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Threshold | 0–50 (0) | Cantidad de compresión. 0 = apagado. |
-| Ratio | 0–50 (25) | Relación. |
-| Attack / Release | 0–50 (25) | Tiempos. |
-| Sidechain HPF | 0–50 (0) | Paso alto en el detector. |
-| Blend | 0–50 (50) | Compresión paralela: 50 = todo comprimido. |
-
-La pestaña tiene su propio medidor de reducción de ganancia.
-
-## Stutter y volumen {#dl-stutter}
-
-| Parámetro | Rango (defecto) | Qué hace |
-| --- | --- | --- |
-| Stutter | On/Off (Off) | Mientras está activo repite el fragmento que acaba de sonar (*beat repeat*). Pensado para automatizar o asignar a un botón MIDI. |
-| Stutter Rate | 0–50 (25) | Longitud de la repetición. Se fija al activar el stutter. |
-| Quantized | On/Off (On) | Ajusta la longitud a la rejilla del tempo. |
-| Reversed | On/Off (Off) | Repite al revés. |
-| Ping-Pong | On/Off (Off) | Alterna adelante y atrás. |
-| Volume | −25 – +25 (0) | Nivel de salida del rack. |
-
-**Truco.** Automatiza *Deluge Stutter* en REAPER con un ítem de automatización corto en el último pulso del compás: repeticiones al estilo de un *fill*.
+**Truco.** Un disparo en modo *Clock* sincronizado con el host, con la acción *Stutter* y una longitud corta, abre todas las ranuras Stutter a tiempo: redobles automáticos.

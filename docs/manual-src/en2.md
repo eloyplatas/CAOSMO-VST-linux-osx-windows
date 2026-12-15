@@ -251,7 +251,7 @@ With short delays the system oscillates; with high exponents n the oscillation d
 | Octave | Fixed, Free (Fixed) | If the system doubles its period: *Fixed* keeps the tuning and you hear the sub-octave underneath; *Free* retunes to the new period (the note can jump an octave). |
 | Note | Retrig, Free (Retrig) | Restart the loop on each note or keep its state. |
 
-**Sweet spots.** Sharp 0.6, Crackle 0.15: a bass with embers (*Ember Bass*). Sharp on a VENV from 0.2 to 0.9: a tone that splits and bursts (*Feigenbaum Gate*).
+**Sweet spots.** Sharp 0.6, Crackle 0.15: a bass with embers (*Ember Bass*). Sharp on a VENV from 0.2 to 0.9: a tone that splits and bursts (*Unfolding*).
 
 ## Circle Map {#m-circle}
 

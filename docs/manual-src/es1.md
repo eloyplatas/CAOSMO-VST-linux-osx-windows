@@ -11,15 +11,24 @@ El resultado es un instrumento que se comporta más como un objeto físico que c
 | Voces | Hasta 64 voces. Cada nota suena por **3 capas** independientes. |
 | Motores | **17 sistemas caóticos y estocásticos** más *None* para apagar una capa. |
 | Por capa | 2 subosciladores, drift analógico, filtro de 14 tipos, envolvente con 4 modos (ADSR, Vactrol, LFO, VENV), EQ de 5 bandas con 4 snapshots y morph, drive con 5 caracteres, 3 envíos. |
-| Modulación | 8 LFOs enlazables, 4 envolventes dibujables (VENV), 4 atractores de 12 tipos, 4 generadores de disparos aleatorios, 10 distribuciones (una dibujable), matriz de 24 rutas, keytrack dibujable, 5 macros, MIDI learn y MPE. |
+| Modulación | 4 LFOs enlazables, 2 envolventes dibujables (VENV), 4 atractores de 12 tipos, 2 generadores de disparos aleatorios, 10 distribuciones (una dibujable), matriz de 16 rutas, keytrack dibujable, 5 macros, MIDI learn y MPE. |
 | Master | EQ con analizador, saturador, compresor con sidechain, width y limitador true-peak. |
-| Efectos | 3 buses con 3 ranuras (12 efectos, 4 de ellos espectrales) y el rack **DELUGE FX** con los efectos del firmware abierto del Synthstrom Audible Deluge. |
-| Presets | 512 de fábrica en 29 categorías, con etiquetas, favoritos y búsqueda. |
+| Efectos | 3 buses de envío y una cadena **INSERT**, con 3 ranuras cada uno y 23 tipos de efecto: 14 del firmware abierto del Synthstrom Audible Deluge y 9 propios de Caosmo (4 de ellos espectrales). |
+| Presets | 362 de fábrica en 23 categorías, con etiquetas, favoritos y búsqueda. |
 | Formatos | VST3 y aplicación standalone para Linux, Windows y macOS (universal). |
 
 ## Origen {#intro-origen}
 
 Caosmo es una reimplementación funcional del concepto descrito en la documentación pública de **Fragua**, de Pura Belia: un sintetizador de caos de tres capas por nota con doce motores. Todo el código, los nombres, la interfaz, los presets y este manual son propios; no contiene código ni recursos de Fragua. Es una obra independiente sin relación con Pura Belia.
+
+## Novedades de la versión 0.8 {#intro-novedades-08}
+
+- **Modulación concentrada.** 4 LFOs, 2 VENV, 4 atractores, 2 disparos aleatorios y 16 rutas de matriz, todo en una página sin desplazamiento. Los proyectos y presets de la 0.7 se convierten al abrirse: los módulos en uso pasan a los huecos libres (con sus formas, enlaces y rutas) y se conservan las 16 rutas más fuertes.
+- **Un solo sistema de efectos.** Los efectos del Deluge son ahora tipos de ranura como los demás; donde había un efecto repetido se queda el del Deluge (reverb con tres modelos, el delay sincronizado, el granular). Una cadena **INSERT** nueva procesa toda la mezcla antes del master: ahí va a parar el rack DELUGE FX de la 0.7 en los proyectos antiguos.
+- **Menos aliasing con el mismo sonido.** El desplazador de frecuencia filtra antes de desplazar (energía con aliasing de −0 a −73 dB), el ring mod trabaja a 2x (de −5 a −27 dB) y el forzado cuadrado y de sierra de Duffing usa PolyBLEP.
+- **Menos CPU** (todos los motores juntos, un 4 % menos; un patch cargado, un 17 % menos) y una **interfaz** más compacta, más legible y más barata de dibujar.
+- **Presets: 362, todos en movimiento.** Desaparecen los grupos Organic y Acoustic Hybrids. 128 diseños experimentales nuevos, cada uno distinto del resto de su familia, 10 zanfonas nuevas cuya rueda, zumbido y bordones evolucionan a lo largo de la frase, y un movimiento lento propio en cada preset convertido que seguía estático.
+- **Corrección:** el triturador de bits del lo-fi del Deluge funciona en todo su recorrido (en la 0.7 casi todos los ajustes daban silencio o un desplazamiento de continua).
 
 ## Novedades de la versión 0.7 {#intro-novedades-07}
 
@@ -28,8 +37,8 @@ El banco de fábrica pasa de 288 a 512 presets. Los 224 nuevos son sonidos orgá
 - **Cada preset se mueve en dos escalas de tiempo.** Microvariaciones dentro de cada nota (deriva analógica, deriva aleatoria lenta en el motor, vibrato que entra poco a poco, azar por nota) y grandes variaciones a lo largo de decenas de segundos (VENV en bucle, LFOs y atractores muy lentos y una inclinación del EQ maestro que oscurece y abrillanta el sonido en torno a un minuto).
 - **Strings (34):** violín, viola, violonchelo y contrabajo solistas, cuarteto, cuerdas de cámara y sinfónicas, chelos y contrabajos, con sordino, sul ponticello, flautando, armónicos, trémolo, pizzicato, spiccato, col legno, clusters en divisi y de cuartos de tono, crescendos, portamento, consort barroco, erhu, cuerdas simpáticas y secciones procesadas.
 - **Hurdy-Gurdy (10):** zanfonas y vielles con bordones que se quedan en su nota toques la tecla que toques (afinaciones en Re, Sol, Do y La), el zumbido de la trompeta al ritmo de la mano (libre o sincronizado con el host) y versiones procesadas.
-- **Acoustic Hybrids (56):** flautas, cañas, metales, voces y coros, láminas, cuerdas pulsadas, teclados e instrumentos de todo el mundo.
-- **Organic Pads (28), Living Textures (30), Organic Keys (18), Organic Bass (16), Organic Leads (16), Organic Percussion (16).**
+- **Acoustic Hybrids (56):** flautas, cañas, metales, voces y coros, láminas, cuerdas pulsadas, teclados e instrumentos de todo el mundo (eliminados en la 0.8).
+- **Organic Pads (28), Living Textures (30), Organic Keys (18), Organic Bass (16), Organic Leads (16), Organic Percussion (16)** (los grupos Organic se eliminaron en la 0.8).
 - Velocidad, rueda de modulación y aftertouch actúan en todos, y las cinco macros llevan el nombre de lo que hacen.
 
 ## Novedades de la versión 0.6 {#intro-novedades-06}
@@ -69,7 +78,7 @@ Todo se añade sin romper nada: los presets y proyectos de la 0.4 suenan igual.
 
 # Instalación {#instalacion}
 
-Cada paquete contiene el plugin `Caosmo.vst3`, la versión standalone, la licencia y el manual. Los 512 presets van dentro del plugin: no hay que copiar nada más.
+Cada paquete contiene el plugin `Caosmo.vst3`, la versión standalone, la licencia y el manual. Los 362 presets van dentro del plugin: no hay que copiar nada más.
 
 | Sistema | Copia `Caosmo.vst3` en | Standalone |
 | --- | --- | --- |
@@ -155,7 +164,7 @@ Cada nota que tocas reserva una **voz**. Dentro de la voz, cada capa con motor t
 3. **Filtro** de 14 tipos.
 4. **Envolvente** (VCA, y en modo LPG también el filtro), escalada por la velocidad.
 
-Después las voces de cada capa se suman en el **bus de la capa**, donde se aplican **EQ**, **drive**, **width**, **bass mono**, **pan**, **nivel** y los **envíos** a los buses FX A–C. Los buses de capa y los retornos de FX se suman, pasan por el rack **DELUGE FX** (si está activo) y por la **cadena master**.
+Después las voces de cada capa se suman en el **bus de la capa**, donde se aplican **EQ**, **drive**, **width**, **bass mono**, **pan**, **nivel** y los **envíos** a los buses FX A–C. Los buses de capa y los retornos de FX se suman y pasan por la cadena **INSERT** y por la **cadena master**.
 
 Esta división importa para la modulación: lo que ocurre dentro de la voz (pitch, filtro, motor, envolvente, nivel) puede modularse **por nota**; lo que ocurre en el bus de la capa (EQ, drive, width, pan, envíos) solo puede modularse con **fuentes globales**, porque ahí ya no existen notas separadas.
 
@@ -197,9 +206,9 @@ Las **macros M1–M5**, los medidores **MPE** de la última nota (PRESS, SLIDE, 
 | Página | Contenido |
 | --- | --- |
 | MAIN | Las tres capas en columnas: LANE, DRIFT, PITCH, SUBS, MOTOR, FILTER, ENV GEN, EQ, SCOPE y OUTPUT. |
-| MODULATORS | 8 LFOs, 4 VENV con su editor y 4 atractores con su retrato 3-D. |
-| MATRIX | Las 24 rutas, el editor de KEYTRACK y la vista MACROS. |
-| MASTER | Pestañas CHAIN (cadena master y medidores), FX (buses A–C) y DELUGE (rack del Deluge). |
+| MODULATORS | Bucle y enlaces de LFO, 4 LFOs, 2 VENV con su editor, 4 atractores con su retrato y 2 disparos aleatorios, en una sola página. |
+| MATRIX | Las 16 rutas, el editor de KEYTRACK y la vista MACROS. |
+| MASTER | Vistas MASTER CHAIN (cadena master y medidores) y FX (buses de envío A–C y cadena INSERT). |
 
 ## Trabajar con los controles {#ui-controles}
 

@@ -750,7 +750,7 @@ int main (int argc, char** argv)
     {   // Ring Mod (3.5 kHz carrier) and Freq Shift (+2 kHz) fed 9 kHz + 22.5 kHz tones. The upper products of the
         // 22.5 kHz tone lie above Nyquist: they must vanish, not fold back. Reported: audible (20 Hz - 18 kHz) energy
         // away from the wanted partials, relative to them, for 0.7 (plain) and 0.8 (anti-aliased).
-        const double sr = 48000.0; const int N = 48000 * 2;
+        const double sr = 48000.0; const int N = 48000 * 2; int fails = 0;
         for (int t : { (int) FX_RingMod, (int) FX_FreqShift })
             for (int fix = 0; fix < 2; ++fix)
             {
@@ -770,8 +770,12 @@ int main (int argc, char** argv)
                 if (t == FX_FreqShift) for (double e : { 7000.0, 20500.0 }) aud -= std::pow (10.0, bandPowerDb (P, sr, e - 80, e + 80) / 10.0);
                 if (argc > 2) { std::vector<std::pair<double, int>> pk; for (size_t k = 1; k < P.size(); ++k) pk.push_back ({ P[k], (int) k }); std::sort (pk.rbegin(), pk.rend());
                                 for (int q = 0; q < 6; ++q) std::printf ("   peak %.0f Hz %.1f dB\n", pk[(size_t) q].second * sr / ((P.size() - 1) * 2.0), 10 * std::log10 (pk[(size_t) q].first)); }
-                std::printf ("%-10s %s: aliased energy %6.1f dB below the wanted partials\n", kFxTypeNames[t], fix ? "0.8" : "0.7", -10.0 * std::log10 (std::max (aud, 1e-30) / good));
+                const double below = -10.0 * std::log10 (std::max (aud, 1e-30) / good);
+                std::printf ("%-10s %s: aliased energy %6.1f dB below the wanted partials\n", kFxTypeNames[t], fix ? "0.8" : "0.7", below);
+                if (fix && below < (t == FX_RingMod ? 20.0 : 50.0)) ++fails;
             }
+        std::printf ("%s\n", fails ? "FAIL" : "PASS");
+        return fails ? 1 : 0;
     }
     if (mode == "migrate")
     {   // a 0.7-style state: LFO 6 and VENV 3 routed, a Deluge rack with chorus + reverb, 20 routes, the 0.7 FX types
@@ -809,6 +813,11 @@ int main (int argc, char** argv)
                      (int) p->apvts.state.getProperty ("schema"));
         auto r = render (*p, { 57 }, 1.f, 0.5f);
         std::printf ("renders: rms %.3f nans %d\n", r.rms, r.nans);
+        int used = 0; for (int s = 0; s < kNumSlots; ++s) if (roundToInt (v (slotId (s, "src"))) > 0) ++used;
+        const bool ok = r.nans == 0 && r.rms > 0.01f && used == kNumSlots && (int) p->apvts.state.getProperty ("schema") == kStateSchema
+                        && roundToInt (v (fxId (kInsertChain, 0, "type"))) != 0;
+        std::printf ("%s\n", ok ? "PASS" : "FAIL");
+        return ok ? 0 : 1;
     }
     return 0;
 }

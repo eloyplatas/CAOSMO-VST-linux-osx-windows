@@ -138,9 +138,9 @@ Con 8 notas y tres capas, cada uno de estos motores usa entre el 5 y el 13 % de 
 
 # Azar: disparos, distribuciones y ondas nuevas {#azar}
 
-## Disparos aleatorios ×4 {#disparos}
+## Disparos aleatorios ×2 {#disparos}
 
-Cuatro generadores de disparos, en los paneles TRIGGER al final de la página MODULATORS. Producen eventos en momentos aleatorios y pueden modular la matriz o actuar directamente sobre el sinte. Vienen de los UGens Dust, GaussTrig, CoinGate y LorenzTrig de SuperCollider.
+Dos generadores de disparos, en los paneles TRIGGER al final de la página MODULATORS. Producen eventos en momentos aleatorios y pueden modular la matriz o actuar directamente sobre el sinte. Vienen de los UGens Dust, GaussTrig, CoinGate y LorenzTrig de SuperCollider.
 
 | Modo | Cómo dispara |
 | --- | --- |
@@ -161,7 +161,7 @@ Cuatro generadores de disparos, en los paneles TRIGGER al final de la página MO
 | Output | Gate, Decay, S&H, S&H Decay (Decay) | Señal de la fuente *Trig N*: puerta, caída exponencial, valor aleatorio retenido o valor aleatorio que cae. |
 | Length | 1–2000 ms (120) | Duración de la puerta o de la caída. |
 | Dist | Las 10 distribuciones (Uniform) | De dónde salen los valores de S&H. |
-| Action | None, Retrig Envs, Restart LFOs, Stutter (None) | Qué hace además el disparo: reiniciar las envolventes de las notas que suenan, reiniciar los LFOs con Retrig, o abrir el stutter del Deluge mientras dura la puerta. |
+| Action | None, Retrig Envs, Restart LFOs, Stutter (None) | Qué hace además el disparo: reiniciar las envolventes de las notas que suenan, reiniciar los LFOs con Retrig, o mantener abiertas todas las ranuras Stutter mientras dura la puerta. |
 | Level | 0–100 % (100 %) | Amplitud de la fuente. |
 
 ![Disparos](img/triggers.jpg)
@@ -230,7 +230,7 @@ Los cuatro primeros son mapas: dan un paso por cada ciclo de Rate y Smooth une l
 
 ## Efectos espectrales y de ciclo {#fx-nuevos}
 
-Seis efectos nuevos para las ranuras de los buses. Los cuatro primeros trabajan sobre el espectro (FFT de 1024 puntos, 21 ms de latencia interna dentro del bus), como los PV_ de SuperCollider.
+Seis efectos propios de Caosmo para las ranuras. Los cuatro primeros trabajan sobre el espectro (FFT de 1024 puntos, 21 ms de latencia interna dentro del bus), como los PV_ de SuperCollider.
 
 | Efecto | P1 | P2 | P3 | P4 | Option |
 | --- | --- | --- | --- | --- | --- |

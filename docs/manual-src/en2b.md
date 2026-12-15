@@ -138,9 +138,9 @@ With 8 notes on three lanes, each of these engines uses 5 to 13 % of one core.
 
 # Chance: triggers, distributions and new waves {#azar}
 
-## Random triggers ×4 {#disparos}
+## Random triggers ×2 {#disparos}
 
-Four trigger generators, in the TRIGGER panels at the bottom of the MODULATORS page. They produce events at random moments and can modulate the matrix or act directly on the synth. They come from SuperCollider's Dust, GaussTrig, CoinGate and LorenzTrig UGens.
+Two trigger generators, in the TRIGGER panels at the bottom of the MODULATORS page. They produce events at random moments and can modulate the matrix or act directly on the synth. They come from SuperCollider's Dust, GaussTrig, CoinGate and LorenzTrig UGens.
 
 | Mode | How it fires |
 | --- | --- |
@@ -161,7 +161,7 @@ Four trigger generators, in the TRIGGER panels at the bottom of the MODULATORS p
 | Output | Gate, Decay, S&H, S&H Decay (Decay) | Signal of the *Trig N* source: gate, exponential decay, held random value or decaying random value. |
 | Length | 1–2000 ms (120) | Length of the gate or the decay. |
 | Dist | The 10 distributions (Uniform) | Where the S&H values come from. |
-| Action | None, Retrig Envs, Restart LFOs, Stutter (None) | What the trigger also does: restart the envelopes of the sounding notes, restart the LFOs with Retrig, or open the Deluge stutter while the gate lasts. |
+| Action | None, Retrig Envs, Restart LFOs, Stutter (None) | What the trigger also does: restart the envelopes of the sounding notes, restart the LFOs with Retrig, or hold every Stutter slot open while the gate lasts. |
 | Level | 0–100 % (100 %) | Source amplitude. |
 
 ![Triggers](img/triggers.jpg)
@@ -230,7 +230,7 @@ The first four are maps: they take one step per Rate cycle and Smooth joins the 
 
 ## Spectral and cycle effects {#fx-nuevos}
 
-Six new effects for the bus slots. The first four work on the spectrum (1024-point FFT, 21 ms of internal latency inside the bus), like SuperCollider's PV_ UGens.
+Six effects of Caosmo's own for the slots. The first four work on the spectrum (1024-point FFT, 21 ms of internal latency inside the bus), like SuperCollider's PV_ UGens.
 
 | Effect | P1 | P2 | P3 | P4 | Option |
 | --- | --- | --- | --- | --- | --- |
