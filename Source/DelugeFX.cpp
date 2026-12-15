@@ -253,7 +253,13 @@ void DelugeSlot::process (float* L, float* R, int numSamples, int type, const fl
                                          &postFXVolume, active, (float) bpm, 0);
                 break;
             case FX_BassTreble: I.channel.processEQ (buffer, bass, treble, bassF, trebleF); break;
-            case FX_LoFi: I.channel.processSRRAndBitcrushing (buffer, &postFXVolume, srr, crush); break;
+            case FX_LoFi:
+                // the bit-crusher's steps are sized for the firmware's signal level (full scale near 2^28),
+                // 32x above the level this host feeds the slot: scale up around it, or every setting crushes to silence
+                for (auto& s : buffer) { s.l = (int32_t) std::clamp ((int64_t) s.l << 5, (int64_t) INT32_MIN, (int64_t) INT32_MAX); s.r = (int32_t) std::clamp ((int64_t) s.r << 5, (int64_t) INT32_MIN, (int64_t) INT32_MAX); }
+                I.channel.processSRRAndBitcrushing (buffer, &postFXVolume, srr, crush);
+                for (auto& s : buffer) { s.l >>= 5; s.r >>= 5; }
+                break;
             case FX_Saturation:
             {
                 const int clip = std::clamp ((int) std::lround (std::clamp (p[0], 0.f, 1.f) * 15.f), 0, 15);

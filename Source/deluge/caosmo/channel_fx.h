@@ -73,9 +73,12 @@ public:
 		// If not also doing SRR
 		if (!srrEnabled) {
 			uint32_t mask = 0xFFFFFFFF << (19 + (positivePreset));
+			// Caosmo: round to the nearest step instead of truncating (floor), which turned quiet or decaying
+			// signals into a full-step negative DC offset at strong settings
+			const int32_t half = (int32_t)(~mask >> 1);
 			for (StereoSample& sample : buffer) {
-				sample.l &= mask;
-				sample.r &= mask;
+				sample.l = add_saturate(sample.l, half) & mask;
+				sample.r = add_saturate(sample.r, half) & mask;
 			}
 		}
 
@@ -116,8 +119,11 @@ public:
 				                  + multiply_32x32_rshift32_rounded(sample.l, strength2 << 9);
 				grabbedSample.r = multiply_32x32_rshift32_rounded(lastSample.r, strength1 << 9)
 				                  + multiply_32x32_rshift32_rounded(sample.r, strength2 << 9);
-				grabbedSample.l &= bitCrushMaskForSRR;
-				grabbedSample.r &= bitCrushMaskForSRR;
+				{   // Caosmo: rounded, as above
+					const int32_t half = (int32_t)(~bitCrushMaskForSRR >> 1);
+					grabbedSample.l = add_saturate(grabbedSample.l, half) & bitCrushMaskForSRR;
+					grabbedSample.r = add_saturate(grabbedSample.r, half) & bitCrushMaskForSRR;
+				}
 
 				// Set the "time" at which we want to "grab" our next sample for down-conversion.
 				lowSampleRatePos += lowSampleRateIncrement;

@@ -110,7 +110,21 @@ namespace
                 }
                 else if (head.startsWith ("ATTR")) id = attrId (head.getTrailingIntValue() - 1, k.toRawUTF8());
                 else if (head.startsWith ("TRIG")) id = trigId (head.getTrailingIntValue() - 1, k.toRawUTF8());
-                else if (head.startsWith ("FX") && head.length() == 4) id = fxId (head[2] == 'I' ? kInsertChain : head[2] - 'A', head[3] - '1', k.toRawUTF8());
+                else if (head.startsWith ("FX") && head.length() == 4)
+                {
+                    const int chain = head[2] == 'I' ? kInsertChain : head[2] - 'A', slot = head[3] - '1';
+                    id = fxId (chain, slot, k.toRawUTF8());
+                    if (k == "mode")
+                    {   // the MODE menu by the effect's own names (Mutable, 1/8D, Free Ping-Pong...)
+                        const int t = roundToInt (p.apvts.getRawParameterValue (fxId (chain, slot, "type"))->load());
+                        int m = -1; const String want = v.replace ("_", " ");
+                        for (int i = 0; i < fxModeCount (t); ++i) if (fxModeName (t, i).equalsIgnoreCase (want)) m = i;
+                        if (m < 0) { lastError = "bad FX mode '" + v + "' for " + id; return false; }
+                        auto* par = p.apvts.getParameter (id);   // by index: the menu's own names are "1".."16"
+                        par->setValueNotifyingHost (par->convertTo0to1 ((float) m));
+                        continue;
+                    }
+                }
                 else if (head.startsWith ("FX") && head.length() == 3) id = busId (head[2] - 'A', k.toRawUTF8());
                 else if (head == "G") id = k;
                 else { lastError = "unknown line head " + head; return false; }
@@ -135,8 +149,7 @@ namespace
     // would be mostly silence and push the attack into the limiter)
     bool shortSound (const PresetInfo& info)
     {
-        static const StringArray cats { "Strings", "Hurdy-Gurdy", "Acoustic Hybrids", "Organic Pads", "Living Textures",
-                                        "Organic Keys", "Organic Bass", "Organic Leads", "Organic Percussion" };
+        static const StringArray cats { "Strings", "Hurdy-Gurdy", "Living Textures" };
         if (! cats.contains (info.category)) return false;
         for (auto* t : { "Percussive", "Pluck", "Keys", "Mallet", "Drum" }) if (info.tags.contains (t)) return true;
         return false;
@@ -310,6 +323,23 @@ int generatePresets (const File& src, const File& out)
             setValue (*p2, laneId (l, "level"), String (jlimit (-60.f, 12.f, cur + gainDb)));
         }
         auto m2 = measure (*p2, pr.info, pr.experimental && ! shortSound (pr.info));
+        // the limiter and the engines' own nonlinearity make the first correction inexact: correct once more
+        for (int pass = 0; pass < 3 && m2.rms > 1e-5f && std::abs (Decibels::gainToDecibels (target / m2.rms)) > 1.0f; ++pass)
+        {
+            // drive stages compress: a level change moves the output less than its size, so push a little past it
+            const float want = Decibels::gainToDecibels (target / m2.rms) * 1.3f;
+            const float more = jlimit (-24.f, 24.f, want);
+            if (gainDb + more > 24.f || gainDb + more < -48.f) break;
+            auto p3 = freshProc(); apply (*p3, pr); setValue (*p3, "m_limon", "1"); setValue (*p3, "m_ceil", "-0.8");
+            for (int l = 0; l < kNumLanes; ++l)
+            {
+                const float cur = p3->apvts.getRawParameterValue (laneId (l, "level"))->load();
+                setValue (*p3, laneId (l, "level"), String (jlimit (-60.f, 12.f, cur + gainDb + more)));
+            }
+            auto m3 = measure (*p3, pr.info, pr.experimental && ! shortSound (pr.info));
+            if (std::abs (std::log (m3.rms / target)) < std::abs (std::log (m2.rms / target))) { p2 = std::move (p3); m2 = m3; gainDb += more; }
+            else break;
+        }
         const bool bad = m2.nans > 0 || m2.rms < 0.01f;
         if (bad) ++errors;
         std::printf ("%s %-24s %-16s rms %.3f -> %.3f (%+.1f dB) peak %.3f motion %.2f%s\n", bad ? "!!" : "  ", pr.info.name.toRawUTF8(), pr.info.category.toRawUTF8(), m.rms, m2.rms, gainDb, m2.peak, m2.motion,
